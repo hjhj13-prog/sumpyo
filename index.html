@@ -439,7 +439,7 @@ const FONT = [ { read: 24, ui: 17 }, { read: 28, ui: 18 }, { read: 32, ui: 19 },
 const CUES = [null,
   { name: '함께 읽기', voice: true, note: 'AI 목소리와 같이 읽어요' },
   { name: '목소리 줄이기', voice: true, note: '숨 쉰 뒤마다 AI 목소리가 첫 어절은 80%, 둘째 어절은 30% 크기로 함께 읽고, 셋째 어절부터는 혼자 읽어요' },
-  { name: '목소리 없음', voice: false, note: '목소리 없이 ‘숨’ 표시를 보고 혼자 읽어요' } ];
+  { name: '목소리 없음', voice: false, note: '목소리 없이 ‘숨’ 표시와 칠해지는 낱말을 따라 읽어요' } ];
 
 /* ---------- 근거 기준값 (치료사 화면 ‘근거 기준값’ 표와 같은 출처) ---------- */
 const NORM = {
@@ -716,7 +716,7 @@ function analyze(dbs, words, pauseMin, opt = {}) {
   // ‘숨’으로 볼 쉼의 길이: 읽는 속도에 맞춤. 느리게 읽으면 낱말 사이 틈도 길어지므로(아주 느리게 3음절/초 → 음절 하나 0.33초)
   //  · 표시 없는 곳: 음절 2개 길이(최소 420 ms; 유도영, 신지영 2019의 비흡기 344 ms·흡기 487 ms 사이)보다 길게 멈춰야 ‘숨 쉼’
   //  · ‘숨’ 표시 자리: 위 기준과 ‘숨 쉬는 시간’ 설정의 70% 중 짧은 쪽(최소 380 ms)
-  //  · 목소리 없이 읽었으면 그 사람이 이번에 읽은 빠르기(긴 쉼을 뺀 말한 시간 기준)로
+  //  · 녹음 파일처럼 따라 읽은 빠르기가 없으면 그 사람이 이번에 읽은 빠르기(긴 쉼을 뺀 말한 시간 기준)로
   const sylAll = words.reduce((a, w) => a + syl(w.w), 0);
   const ownAR = sylAll / Math.max(0.5, durS - pauses.filter((p) => p.dur >= 380).reduce((a, p) => a + p.dur, 0) / 1000);
   const tAR = opt.targetAR || Math.min(7, Math.max(3, ownAR)), bSec = opt.breathSec || S.breathSec;
@@ -1002,7 +1002,7 @@ function renderVoiceCard() {
   $('#pips').innerHTML = S.cue === 1 ? [100, 100, 100, 100, 100].map(pip).join('') + '<b class="tabnum">끝까지</b>'
     : S.cue === 2 ? [80, 30, 0].map(pip).join('') + '<b class="tabnum">80% → 30% → 없음</b>'
     : [0, 0, 0, 0, 0].map(pip).join('') + '<b class="tabnum">없음</b>';
-  let note = cue.voice ? (S.cue === 1 ? 'AI 목소리가 줄 끝까지 함께 읽어요.' : '숨 쉰 뒤마다 AI 목소리가 첫 어절은 80%, 둘째 어절은 30% 크기로 함께 읽어요. 셋째 어절부터는 혼자 이어 읽어요.') : '이 단계는 목소리 없이 내 속도로 읽어요.';
+  let note = cue.voice ? (S.cue === 1 ? 'AI 목소리가 줄 끝까지 함께 읽어요.' : '숨 쉰 뒤마다 AI 목소리가 첫 어절은 80%, 둘째 어절은 30% 크기로 함께 읽어요. 셋째 어절부터는 혼자 이어 읽어요.') : '이 단계는 목소리 없이, 칠해지는 낱말을 따라 읽어요.';
   if (cue.voice && !TTS.ok()) note = '이 브라우저에는 한국어 목소리가 없어 화면 표시로만 안내해요.';
   else if (S.cue === 2 && !TTS.canFade()) note += ' (이 화면의 목소리는 크기를 바꿀 수 없어 두 어절을 같은 크기로 읽어요)';
   $('#voiceNote').textContent = note;
@@ -1146,12 +1146,8 @@ function recordLive() {
   P.phase = 'rec'; setBreath('speak'); setStatus('읽는 중… 끝나면 잠시 기다리거나 ‘멈춤’을 누르세요.');
   REC = { frames: [], voiced: 0, started: false, lastVoice: 0, t0: performance.now(), runStart: null, choralDone: false };
   const thr = Mic.noise + 12;
-  if (cue.voice) playChoral(words, 1, S.cue === 2).then(() => { if (REC) REC.choralDone = true; });
-  else {
-    // 목소리 없음: 처음 한 번만 들이쉬기를 안내하고, 그다음은 환자가 자기 속도로 읽음(속도를 이끌지 않음)
-    choralAbort = false;
-    breathPhase(0, 0).then(() => { if (!REC) return; REC.choralDone = true; highlight(-1); setBreath('speak'); setStatus('내 속도로 읽어요. ‘숨’ 표시에서 숨을 쉬어요.'); });
-  }
+  // 단계와 상관없이 같은 화면 안내: 줄마다 ‘숨’이 차오르는 동안 들이쉬고 → 낱말이 칠해지는 대로 한 줄 읽기. 목소리 없음 단계는 소리만 없음
+  playChoral(words, cue.voice ? 1 : 0, S.cue === 2).then(() => { if (REC) REC.choralDone = true; });
   REC.timer = setInterval(() => {
     if (!REC) return; const d = Mic.db(); REC.frames.push(d); const now = performance.now();
     const isV = d > thr;
@@ -1187,8 +1183,8 @@ async function analyzeFile(file) {
 function finishAnalysis(frames, src) {
   try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null;
   P.phase = 'idle'; setBreath('wait');
-  // 목소리와 함께 읽었으면 그 목소리 빠르기로, 목소리 없이(또는 녹음 파일) 읽었으면 그 사람이 읽은 빠르기로 숨을 판정
-  const ref = CUES[S.cue].voice && src !== 'file' ? paceRef() : undefined;
+  // 화면 안내(목소리·낱말 칠하기)를 따라 읽었으면 그 빠르기로, 녹음 파일이면 그 사람이 읽은 빠르기로 숨을 판정
+  const ref = src !== 'file' ? paceRef() : undefined;
   const it = item(); const res = analyze(frames, it.words, S.pauseMin, { targetAR: ref, breathSec: S.breathSec });
   if (res.error) { setBreath('ready'); setStatus(res.error); renderPractice(); return; }
   res.src = src; res.cue = S.cue; res.targetAR = ref;
@@ -1209,7 +1205,7 @@ function progress(r) {
   if (okTrial) { S.streak++; S.fails = 0; } else { S.fails++; S.streak = 0; }
   if (okTrial) {
     if (S.cue === 1 && S.streak >= 2) { S.cue = 2; S.streak = 0; return '두 번 연속 잘했어요. 다음 문장부터는 AI 목소리가 줄마다 두 어절만 작아지며 함께 읽고, 나머지는 혼자 읽어요.'; }
-    if (S.cue === 2 && S.streak >= 2) { S.cue = 3; S.streak = 0; return '두 번 연속 잘했어요. 이제 목소리 없이 ‘숨’ 표시만 보고 혼자 읽어요.'; }
+    if (S.cue === 2 && S.streak >= 2) { S.cue = 3; S.streak = 0; return '두 번 연속 잘했어요. 이제 목소리 없이 ‘숨’ 표시와 칠해지는 낱말을 따라 읽어요.'; }
   } else if (S.fails >= 2 && S.cue > 1) return 'DOWN';
   return null;
 }
