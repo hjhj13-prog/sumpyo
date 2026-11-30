@@ -210,8 +210,9 @@ table.log.norm td.src{font-size:.85em;color:var(--muted);min-width:180px}
 .chart{width:100%;height:auto;display:block}
 .tbl-wrap{overflow-x:auto}
 table.log{width:100%;border-collapse:collapse;font-size:.85em}
-table.log th,table.log td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.log th,table.log td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 table.log td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.log td.wrap{white-space:normal;min-width:4.5em}
 .ctl{display:flex;flex-direction:column;gap:6px}
 .ctl label{font-weight:800}
 .note{font-size:.8em;color:var(--muted)}
@@ -225,7 +226,7 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
 /* overlay */
 .overlay{position:fixed;inset:0;z-index:20;background:rgba(18,10,40,.55);display:flex;align-items:center;justify-content:center;padding:max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px))}
 .sheet{background:var(--surface);color:var(--ink);border-radius:20px;padding:22px;max-width:640px;width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;border:2px solid var(--line)}
-.borg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.borg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .borg button{min-height:64px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-weight:800;font-size:1.1em;cursor:pointer}
 .borg button small{display:block;font-size:.55em;font-weight:500;color:var(--muted)}
 
@@ -238,7 +239,7 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
 @media (max-width: 520px){
   .nav button,.tools button{padding:0 12px}
   .btn.big{min-width:0;flex:1 1 auto}
-  .borg{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .borg{grid-template-columns:repeat(4,minmax(0,1fr))}
   .tile b{font-size:1.15em}
 }
 </style>
@@ -1305,13 +1306,16 @@ function selfEval(done) {
 }
 function borg() {
   if (!$('#overlay').hidden) { setTimeout(borg, 1500); return; }
-  const lab = ['전혀 안 참', '아주 약간', '약간', '보통', '조금 힘듦', '힘듦'];
-  sheet(`<h2>지금 숨이 찬 정도는?</h2><p class="muted">0은 전혀 안 참, 10은 가장 힘든 정도예요.</p>
-    <div class="borg">${[0, 2, 4, 6, 8, 10].map((v, i) => `<button type="button" data-b="${v}">${v}<small>${lab[i]}</small></button>`).join('')}</div>`);
+  // Borg CR10 눈금(Borg, 1982)의 말 표시. 긴 낭독·숫자 세기에서 PD 화자가 숨참을 더 자주 느끼므로(Hoit 외, 2020) 5문장마다 물음
+  const scale = [[0, '전혀 없음'], [1, '아주 약함'], [2, '약함'], [3, '보통'], [4, '조금 강함'], [5, '강함'], [7, '아주 강함'], [10, '최대']];
+  sheet(`<h2>지금 숨이 찬 정도는?</h2><p class="muted">말하면서 숨이 찬 정도를 골라 주세요. 0은 전혀 없음, 10은 견딜 수 있는 가장 큰 정도예요.</p>
+    <div class="borg">${scale.map(([v, t]) => `<button type="button" data-b="${v}">${v}<small>${t}</small></button>`).join('')}</div>`);
   $('#sheet').onclick = async (e) => {
     const b = e.target.closest('button[data-b]'); if (!b) return; const v = +b.dataset.b;
+    // 방금 읽은 문장 기록에 함께 저장 → 치료사 화면에서 봄
+    const last = LOG[LOG.length - 1]; if (last) { last.borg = v; save(); }
     if (v >= 5) {
-      let left = 120; sheet(`<h2>잠깐 쉬어 가요</h2><p>숨이 찬 정도가 ${v}이에요. 2분 동안 편하게 앉아 숨을 고르세요.</p><p class="tabnum" style="font-size:2em;font-weight:800" id="restT">2:00</p><button type="button" class="btn primary big" id="restDone">다 쉬었어요</button>`);
+      let left = 120; sheet(`<h2>잠깐 쉬어 가요</h2><p>숨이 찬 정도가 ${v}(강함 이상)이에요. 2분쯤 편하게 앉아 숨을 고르고, 다 쉬면 아래 버튼을 눌러요.</p><p class="tabnum" style="font-size:2em;font-weight:800" id="restT">2:00</p><button type="button" class="btn primary big" id="restDone">다 쉬었어요</button>`);
       const t = setInterval(() => { left--; const el = $('#restT'); if (!el || left < 0) { clearInterval(t); return; } el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }, 1000);
       $('#restDone').onclick = () => { clearInterval(t); closeSheet(); };
       guide('잠깐 쉬어 가요. 2분 동안 편하게 숨을 고르세요.');
@@ -1336,21 +1340,25 @@ function renderTherapist() {
   if (td.length >= 4) { const h = Math.floor(td.length / 2); const a = mean(td.slice(0, h).map((l) => l.bg)), b = mean(td.slice(h).map((l) => l.bg));
     fat = `${Math.round(a)} → ${Math.round(b)}음절`; if (b < a * 0.8) { fatNote = '뒤로 갈수록 한 숨이 짧아져요. 피로를 확인하세요'; fatFlag = 'warn'; } else fatNote = '앞뒤 차이가 크지 않아요'; }
   const bgs = avgOf('bgs'), bg = avgOf('bg', 0), d8 = avgOf('drop');
+  // 숨 찬 정도(Borg CR10): 5문장마다 환자가 매긴 값. 가장 최근 값과 이번 주 평균
+  const bl = wl.filter((l) => typeof l.borg === 'number'); const bLast = bl.length ? bl[bl.length - 1].borg : null;
+  const bAvg = bl.length ? Math.round(mean(bl.map((l) => l.borg)) * 10) / 10 : null;
   const kp = (label, val, ref, flag) => `<div class="card kpi ${flag || ''}"><span>${esc(label)}</span><b class="tabnum">${esc(val)}</b><small>${esc(ref)}</small></div>`;
   $('#kpis').innerHTML = [
     kp('이번 주 연습', wl.length + '회', `지금 ${S.cue}단계 · ${CUES[S.cue].name}`),
     kp('흡기 위치 적절률', r8 === null ? '—' : r8 + '%', '목표 80% 이상'),
     kp('한 숨 길이', bgs === null ? '—' : `${bgs}초 · ${bg}음절`, '정상 낭독 약 3초 · 17음절 · 5.8어절'),
     kp('말끝 음량 변화', d8 === null ? '—' : '−' + d8 + ' dB', '목표 3 dB 이내'),
+    kp('숨 찬 정도 (Borg 0~10)', bLast === null ? '—' : `${bLast} (주 평균 ${bAvg})`, '5문장마다 환자가 매김 · 5(강함) 이상이면 쉬어 가기 안내', bLast !== null && bLast >= 5 ? 'warn' : ''),
     kp('On / Off 적절률', onOff, '약 효과에 따른 수행 차이'),
     kp('오늘 앞 → 뒤 한 숨 길이', fat, fatNote, fatFlag),
   ].join('');
   drawChart(r8);
   const rows = LOG.slice(-8).reverse(); const nz = (x, u = '') => (typeof x === 'number' ? x + u : '—');
-  $('#logTbl').innerHTML = '<tr><th>시각</th><th>자료</th><th>단서</th><th>적절률</th><th>한 숨</th><th>말끝</th><th>약</th><th>입력</th></tr>' + (rows.length ? rows.map((l) => {
-    const d = new Date(l.t); const tm = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    return `<tr><td class="tabnum">${tm}</td><td>${l.mix ? '섞기 · ' : ''}${esc(setName(l.set))} ${l.i + 1}</td><td class="n">${l.cue}</td><td class="n">${l.ratio === null ? '—' : l.ratio + '%'}</td><td class="n">${l.bg ? l.bg + '음절' : '—'}</td><td class="n">−${l.drop} dB</td><td>${l.med === 'on' ? 'On' : 'Off'}</td><td>${{ mic: '마이크', file: '파일', sim: '시연' }[l.src]}</td></tr>`;
-  }).join('') : '<tr><td colspan="8" class="muted">아직 이 기기의 연습 기록이 없어요. ‘연습’에서 한 문장을 읽어 보세요.</td></tr>');
+  $('#logTbl').innerHTML = '<tr><th>시각</th><th>자료</th><th>단서</th><th>적절률</th><th>한 숨</th><th>말끝</th><th>숨참</th><th>약</th><th>입력</th></tr>' + (rows.length ? rows.map((l) => {
+    const d = new Date(l.t); const tm = `${d.getMonth() + 1}/${d.getDate()}<br>${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return `<tr><td class="tabnum">${tm}</td><td class="wrap">${l.mix ? '섞기 · ' : ''}${esc(setName(l.set))} ${l.i + 1}</td><td class="n">${l.cue}</td><td class="n">${l.ratio === null ? '—' : l.ratio + '%'}</td><td class="n">${l.bg ? l.bg + '음절' : '—'}</td><td class="n">−${l.drop} dB</td><td class="n">${typeof l.borg === 'number' ? l.borg : ''}</td><td>${l.med === 'on' ? 'On' : 'Off'}</td><td>${{ mic: '마이크', file: '파일', sim: '시연' }[l.src]}</td></tr>`;
+  }).join('') : '<tr><td colspan="9" class="muted">아직 이 기기의 연습 기록이 없어요. ‘연습’에서 한 문장을 읽어 보세요.</td></tr>');
   $('#normTbl').innerHTML = '<tr><th>지표</th><th>정상 노년</th><th>파킨슨</th><th>출처</th></tr>' + NORM_ROWS.map((r) => `<tr><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td><td class="n">${esc(r[2])}</td><td class="src">${esc(r[3])}</td></tr>`).join('');
   segRender('#thCue', [1, 2, 3].map((n) => [n, n + '. ' + CUES[n].name]), S.cue, (v) => { S.cue = v; S.streak = 0; S.fails = 0; save(); renderTherapist(); });
   $('#thCueNote').textContent = CUES[S.cue].note;
