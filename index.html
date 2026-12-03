@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body><title>숨표</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body><title>숨충전소</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,7 +50,7 @@ p{margin:0}
 .top{position:sticky;top:env(safe-area-inset-top, 0px);z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-block:6px;border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:baseline;gap:4px;margin-right:auto}
 .logo{font-family:var(--font-display);font-weight:700;font-size:1.5em;color:var(--accent);letter-spacing:.02em}
-.logo-mark{font-weight:800;font-size:1.3em;color:var(--accent)}
+.logo-mark{font-weight:800;font-size:1.3em;color:var(--accent);align-self:center;display:flex}
 .nav,.tools{display:flex;gap:8px;flex-wrap:wrap}
 .nav button,.tools button{min-height:52px;padding:0 16px;border-radius:12px;border:2px solid var(--line);background:var(--surface);cursor:pointer;font-weight:700}
 .nav button[aria-current="page"]{border-color:var(--accent);background:var(--accent-soft)}
@@ -251,7 +251,7 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
 
 <div class="app">
   <header class="top">
-    <div class="brand"><span class="logo">숨표</span><span class="logo-mark" aria-hidden="true">∨</span></div>
+    <div class="brand"><span class="logo">숨충전소</span><span class="logo-mark"><svg class="logo-bat" viewBox="0 0 28 14" width="1.3em" height=".65em" aria-hidden="true"><rect x="1" y="1" width="22" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="24" y="4.5" width="3" height="5" rx="1" fill="currentColor"/><rect x="4" y="4" width="12" height="6" rx="1.5" fill="currentColor"/></svg></span></div>
     <nav class="nav" aria-label="화면 이동">
       <button type="button" data-go="home" id="navHome">홈</button>
       <button type="button" data-go="practice" id="navPractice">연습</button>
@@ -281,7 +281,6 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
         </div>
         <div class="card stack">
           <button type="button" class="toggle" data-opt="tremor" aria-pressed="true"><span>떨림 보정 터치<small>0.5초 안에 다시 눌린 것은 무시해요</small></span><span class="sw">켬</span></button>
-          <button type="button" class="toggle" data-opt="speakGuide" aria-pressed="true"><span>안내를 소리로<small>시작할 때 방법을 읽어 줘요</small></span><span class="sw">켬</span></button>
           <button type="button" class="toggle" data-opt="coachVoice" aria-pressed="true"><span>AI 코치 소리<small>결과를 말로 알려 줘요. 끄면 글로만 보여요</small></span><span class="sw">켬</span></button>
         </div>
       </div>
@@ -648,7 +647,7 @@ const TTS = {
   },
   stop() { try { speechSynthesis.cancel(); } catch (e) {} try { this.cap && this.cap.stop(); } catch (e) {} },
 };
-function guide(text, opts) { setStatus(text); if (S.speakGuide && P.phase !== 'rec') return TTS.speak(text, opts); return Promise.resolve(); }
+function guide(text) { setStatus(text); return Promise.resolve(); }   // 안내는 화면 글로만(시작할 때 읽어 주지 않음)
 function setStatus(t) { $('#status').textContent = t || ''; }
 
 let AC = null;
@@ -1037,10 +1036,10 @@ function renderSrc() {
   if (!P.src) P.src = S.src || (IN_VIEWER ? 'sim' : 'mic');
   $$('#srcSeg button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.src === P.src));
   const notes = {
-    mic: Mic.state === 'denied' ? '마이크를 쓸 수 없어요. 녹음 파일이나 시연으로 해 보세요. (내 컴퓨터에 저장한 숨표 HTML 파일을 크롬·엣지로 열면 마이크를 쓸 수 있어요)' : '읽는 동안 쉼 위치와 말끝 음량을 바로 재요.',
+    mic: Mic.state === 'denied' ? '마이크를 쓸 수 없어요. 녹음 파일이나 시연으로 해 보세요. (내 컴퓨터에 저장한 숨충전소 HTML 파일을 크롬·엣지로 열면 마이크를 쓸 수 있어요)' : '읽는 동안 쉼 위치와 말끝 음량을 바로 재요.',
     file: '휴대폰 녹음 앱으로 이 문장을 읽은 파일(m4a, mp3, wav)을 고르면 같은 방식으로 분석해요.',
     sim: '⚠ 시연 모드예요. 내 목소리는 듣지 않고, 가상의 화자가 읽은 결과(가끔 일부러 실수함)를 보여 줘요. 내 목소리로 하려면 ‘마이크’나 ‘녹음 파일’을 고르세요.'
-      + (IN_VIEWER ? ' (이 링크에서는 마이크를 쓸 수 없어요. 저장한 숨표 HTML 파일을 크롬·엣지로 열면 돼요)' : ''),
+      + (IN_VIEWER ? ' (이 링크에서는 마이크를 쓸 수 없어요. 저장한 숨충전소 HTML 파일을 크롬·엣지로 열면 돼요)' : ''),
   };
   $('#srcNote').textContent = notes[P.src];
   $('#srcNote').classList.toggle('sim-warn', P.src === 'sim');
@@ -1131,13 +1130,6 @@ async function startTrial() {
     setBreath('calib'); setStatus('주변 소리를 재고 있어요. 1초만 조용히 기다려 주세요.');
     const xs = []; const t0 = performance.now(); while (performance.now() - t0 < 1000) { xs.push(Mic.db()); await sleep(HOP); }
     xs.sort((a, b) => a - b); Mic.noise = xs[Math.floor(xs.length / 2)];
-    if (P.phase !== 'prep') return;
-  }
-  // 처음 한 번만 방법 안내. 이후에는 바로 ‘숨 → 읽기’ 순서로 시작
-  if (!P.introDone && S.speakGuide) {
-    P.introDone = true;
-    await guide(CUES[S.cue].marks ? '숨 표시가 차오르는 동안 들이쉬고, 다음 숨 표시까지 이어 읽어요.' : '표시 없이 스스로 알맞은 곳에서 숨을 쉬며 읽어요.', { rate: 0.9 });
-    await sleep(300);
     if (P.phase !== 'prep') return;
   }
   if (P.src === 'mic') recordLive(); else runSim();
@@ -1475,7 +1467,7 @@ $('#fsDown2').onclick = () => font(-1); $('#fsUp2').onclick = () => font(1);
 $('#thFsDown').onclick = () => font(-1); $('#thFsUp').onclick = () => font(1);
 $$('.toggle').forEach((t) => t.addEventListener('click', () => {
   const k = t.dataset.opt;
-  S[k] = !S[k]; save(); renderSetup(); if (k === 'speakGuide' && S[k]) TTS.speak('안내를 소리로 들려 드릴게요.');
+  S[k] = !S[k]; save(); renderSetup();
 }));
 $('#setupDone').onclick = () => { S.onboarded = true; save(); go('home'); };
 $('#medSeg').onclick = (e) => { const b = e.target.closest('button[data-med]'); if (!b) return; S.med = b.dataset.med; save(); renderHome(); };
