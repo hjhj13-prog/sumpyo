@@ -113,7 +113,7 @@ p{margin:0}
 .bm.fill::before{height:100%;transition:height var(--bd,1500ms) linear}
 .bm.fill{color:var(--accent-ink);transition:color 0s linear calc(var(--bd,1500ms) / 3)}
 .passage .bm{font-size:.7em}
-.passage .bm.inl{font-size:.5em}
+.passage .bm.inl{font-size:.58em}
 .passage .bl.cur .bm.fill{box-shadow:0 0 0 .14em var(--accent-soft)}
 .passage .bl.done .bm{opacity:.45}
 .bm.inl{display:inline-flex;vertical-align:.15em;margin:0 .2em;font-size:.5em}
@@ -138,6 +138,11 @@ p{margin:0}
 .breath.speak{background:var(--surface)}
 .breath.speak b{color:var(--ink)}
 .pace{display:flex;flex-direction:column;gap:8px;border-top:1.5px solid var(--line);padding-top:10px}
+/* 큰 숨 원·줄 나누기·숨 추가하기·숨 쉬는 시간은 환자 화면에서 뺌(숨 자리와 숨 시간은 치료사가 정함) */
+.breath,#linesBtn,#editBtn,.voicecard .pace{display:none!important}
+ul.alerts{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+ul.alerts li.none{list-style:none;margin-left:-1.2em;color:var(--muted)}
+ul.alerts li.warn{color:var(--bad);font-weight:700}
 .btn.sm{min-height:52px;padding:0 14px}
 @media (prefers-reduced-motion: reduce){.breath.inhale{transform:none}.passage .grp{transition:none}}
 .inst{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
@@ -278,8 +283,6 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
           <button type="button" class="toggle" data-opt="tremor" aria-pressed="true"><span>떨림 보정 터치<small>0.5초 안에 다시 눌린 것은 무시해요</small></span><span class="sw">켬</span></button>
           <button type="button" class="toggle" data-opt="speakGuide" aria-pressed="true"><span>안내를 소리로<small>시작할 때 방법을 읽어 줘요</small></span><span class="sw">켬</span></button>
           <button type="button" class="toggle" data-opt="coachVoice" aria-pressed="true"><span>AI 코치 소리<small>결과를 말로 알려 줘요. 끄면 글로만 보여요</small></span><span class="sw">켬</span></button>
-          <div class="ctl"><label>최적 호흡군 <span class="muted small">(치료사가 정해 준 값)</span></label>
-            <div class="seg" id="setupN"></div><span class="note">보통 사람은 글을 읽을 때 한 숨에 평균 5.8어절(17음절, 약 3초)을 말해요. 이 길이에 가까워지도록 조금씩 늘려 가요.</span></div>
         </div>
       </div>
       <div class="row" style="justify-content:flex-end"><button type="button" class="btn primary big" id="setupDone">이 설정으로 시작 ▶</button></div>
@@ -288,7 +291,7 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
     <!-- 홈 -->
     <section class="screen" id="scr-home" hidden>
       <div class="home-top">
-        <div class="card stat"><span class="muted">나의 최적 호흡군</span><b id="hN">4어절</b><span class="small muted">한 숨에 편하게 말하는 길이 · 보통 5.8어절</span></div>
+        <div class="card stat"><span class="muted">오늘 연습</span><b id="hN">0 / 20문장</b><span class="small muted">하루 20문장(5문장 × 4세트) · 주 5일</span></div>
         <div class="card stat"><span class="muted">지금 단서 단계</span><b id="hCue">1단계</b><span class="small muted" id="hCueName">함께 읽기</span></div>
         <div class="card stat"><span class="muted">지금 약 효과는?</span>
           <div class="seg" id="medSeg" style="margin-top:6px"><button type="button" data-med="on">On (잘 들음)</button><button type="button" data-med="off">Off (약해짐)</button></div>
@@ -364,7 +367,9 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
       <div class="kpis" id="kpis"></div>
       <div class="th-grid">
         <div class="stack">
+          <div class="card"><h3>치료사 확인</h3><ul class="alerts" id="thAlerts"></ul></div>
           <div class="card"><h3>흡기 위치 적절률 (주별)</h3><div id="chart"></div><p class="note">1~7주는 발표용 예시 데이터이고, 8주(이번 주)는 이 기기에서 한 연습 기록이에요.</p></div>
+          <div class="card"><h3>최근 세트 (5문장)</h3><div class="tbl-wrap"><table class="log" id="setTbl"></table></div></div>
           <div class="card"><h3>최근 연습</h3><div class="tbl-wrap"><table class="log" id="logTbl"></table></div></div>
           <div class="card"><h3>근거 기준값</h3><p class="note">앱의 판정 기준(숨 쉼 길이, 한 숨 길이, 숨 위치)은 아래 연구에서 가져왔어요. 과제와 쉼 기준(ms)이 달라 수치를 그대로 비교하지는 않아요.</p>
             <div class="tbl-wrap"><table class="log norm" id="normTbl"></table></div></div>
@@ -372,12 +377,12 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
         <div class="card stack">
           <h3>훈련 조정</h3>
           <div class="ctl"><label>단서 단계</label><div class="seg" id="thCue"></div><span class="note" id="thCueNote"></span></div>
-          <div class="ctl"><label>목소리 줄이기</label><span class="note">줄마다 첫 어절 80% → 둘째 어절 30% → 셋째 어절부터 소리 없음. 두 번 연속 성공하면 ‘목소리 없음’으로 넘어가요.</span></div>
           <div class="ctl"><label>숨 쉬는 시간 (줄 앞 ‘숨’ 표시)</label><div class="seg" id="thBr"></div><span class="note">한 줄(호흡군) 안에서는 쉬지 않고, 줄 앞에서만 정해진 시간 동안 숨을 쉬어요. 넉넉히 시작해 정상 낭독 흡기 쉼(평균 0.57초; 유도영, 신지영, 2019)에 가깝게 줄여요.</span></div>
-          <div class="ctl"><label>최적 호흡군</label><div class="seg" id="thN"></div></div>
-          <div class="ctl"><label>피드백 방식</label><div class="seg" id="thFb"></div><span class="note">자동: 최근 5회 적절률이 80% 이상이면 5회 묶음 요약으로 바뀌어요.</span></div>
+          <div class="ctl"><label>내 글 숨표: 한 숨 최대 길이</label><div class="seg" id="thN"></div><span class="note">AI·규칙이 내 글에 숨표를 찍을 때의 상한이에요. 정상 노년은 한 숨에 약 12~18음절(Huber 외, 2012의 정리), 한국 성인 낭독 평균은 17.2음절(유도영, 신지영, 2020)이에요.</span></div>
+          <div class="ctl"><label>채점과 단계 (자동)</label><span class="note">문장마다: 숨 표시(3단계는 문법 경계) 밖에서 숨 0 + 숨 표시에서 숨 놓침 0이면 성공. 5문장마다: 4~5개 성공 → 다음 단계, 3개 → 그대로, 0~2개 → 이전 단계. 1단계는 문장마다, 2·3단계는 5문장 묶음 요약으로 알려 줘요(Adams 외, 2002).</span></div>
           <div class="ctl"><label>숨으로 보는 기준</label><span class="note">‘숨’ 표시가 없는 곳에서는 420 ms(읽은 빠르기가 느리면 음절 2개 길이) 넘게 멈추면 숨 쉰 것으로 봐요(유도영, 신지영, 2019의 흡기·비흡기 쉼 중앙값 사이). ‘숨’ 표시 자리에서는 ‘숨 쉬는 시간’의 70%(최소 380 ms) 넘게 멈추면 숨으로 봐요.</span></div>
           <div class="ctl"><label>과제 배정 (홈에 ‘치료사 추천’ 표시)</label><div class="seg" id="thSet"></div><span class="note">처음에는 한 자료를 되풀이해 익히고(구획 연습), 목소리 없이 읽을 만큼 익숙해지면 ‘섞어서 연습’으로 바꿔요(무작위 연습). 준비 운동은 단서 단계와 적절률 계산에 넣지 않아요.</span></div>
+          <div class="ctl"><label>숨 자리 (치료사만 고침)</label><div class="row"><button type="button" class="btn ghost" id="thEdit">배정한 자료 열어 숨 자리 고치기</button></div><span class="note">환자 화면에서는 숨 자리를 바꿀 수 없어요. 숨은 문장 끝·쉼표·연결어미 뒤 같은 문법 경계에만 둬요(Huber 외, 2012).</span></div>
           <div class="ctl"><label>환자 화면</label><div class="row"><button type="button" class="btn ghost" id="thFsDown">글씨 작게</button><button type="button" class="btn ghost" id="thFsUp">글씨 크게</button></div></div>
           <div class="ctl"><label>기록</label><div class="row"><button type="button" class="btn ghost" id="thClear">이 기기 기록 지우기</button></div><span class="note" id="thClearNote">기록과 설정은 이 기기 브라우저에만 저장돼요(프로토타입).</span></div>
         </div>
@@ -386,7 +391,7 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
 
     <!-- 내 글로 연습 -->
     <section class="screen" id="scr-mytext" hidden>
-      <div><h2>내 글로 연습하기</h2><p class="muted">읽을 글을 넣으면 AI가 나의 최적 호흡군에 맞춰 숨 쉴 곳(숨표)을 찍어 줘요. 낱말 사이를 누르면 숨을 넣거나 뺄 수 있어요.</p></div>
+      <div><h2>내 글로 연습하기</h2><p class="muted">읽을 글을 넣으면 AI가 문장 끝·쉼표·연결어미 뒤 같은 문법 경계에 숨표를 찍어 줘요. 치료사가 확인하고 낱말 사이를 눌러 고쳐요.</p></div>
       <div class="card stack">
         <label for="myText" style="font-weight:800">읽을 글</label>
         <textarea id="myText">다음 주 월요일부터 관리사무소 업무 시간이 바뀝니다. 평일에는 오전 아홉 시부터 오후 여섯 시까지 문을 열고, 토요일에는 오후 한 시까지 운영합니다.</textarea>
@@ -417,8 +422,8 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('sumpyo:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('sumpyo:' + k, JSON.stringify(v)); } catch (e) {} },
 };
-const DEFAULTS = { fontLevel: 2, tremor: true, speakGuide: true, coachVoice: true, N: 4, cue: 1,
-  fbMode: 'auto', lines: true, pauseMin: 250, breathSec: 1.5, med: 'on', onboarded: false, setId: 'B', assigned: 'B', streak: 0, fails: 0, src: null, v: 2 };
+const DEFAULTS = { fontLevel: 2, tremor: true, speakGuide: true, coachVoice: true, maxSyl: 15, cue: 1,
+  lines: false, pauseMin: 250, breathSec: 1.5, med: 'on', onboarded: false, setId: 'B', assigned: 'B', setRes: [], noPass: 0, floor: false, passed: {}, src: null, v: 3 };
 const SAVED = store.get('settings', {});
 const S = Object.assign({}, DEFAULTS, SAVED);
 if (S.cue > 3) S.cue = 3;   // 예전 5단계(숨표만·절반·스스로 표시)를 쓰던 기기는 ‘목소리 없음’으로
@@ -426,6 +431,9 @@ delete S.hc; delete S.voiceCmd; delete S.choralVol;   // 삭제한 기능(고대
 if ((SAVED.v || 1) < 2) { S.breathSec = DEFAULTS.breathSec; S.v = 2; store.set('settings', S); }
 delete S.choralAR; delete S.pauseMin;   // 삭제한 설정(읽기 속도·쉼 최소 길이)
 S.pauseMin = 250;   // 짧은 틈(자음 막힘 등)을 쉼으로 세지 않는 기본값(김선우, 2016). 숨 판정은 따로 420 ms 이상
+// 3단계 체계로 바뀐 기기: 예전 1·2단계(함께 읽기·목소리 줄이기) → 1, 예전 3단계(목소리 없음) → 2
+if ((SAVED.v || 1) < 3) { S.cue = ({ 1: 1, 2: 1, 3: 2 })[S.cue] || 1; S.setRes = []; S.noPass = 0; S.floor = false; S.passed = {}; S.v = 3; }
+S.lines = false; delete S.fbMode; delete S.streak; delete S.fails; delete S.N;
 // 함께 읽는 AI 목소리 빠르기: 초당 3.5음절로 고정. 속도 훈련이 아니라 따라 읽기 편하게 하려는 것(호흡 위치만 훈련)
 const VOICE_AR = 3.5;
 const BREATHS = [[1.5, '넉넉히 1.5초'], [1.0, '보통 1초'], [0.6, '짧게 0.6초']];
@@ -433,14 +441,17 @@ let LOG = store.get('log', []);
 let MINE = store.get('mine', []);
 // ‘숨 추가하기’로 고친 숨 위치 (기본 자료 문장별). 키: '자료:문장번호', 값: 낱말마다의 표시
 let EDITS = store.get('edits', {});
-const save = () => { store.set('settings', S); store.set('log', LOG); store.set('mine', MINE); store.set('edits', EDITS); };
+// 5문장 세트 기록(단계 이동): {t, set, cue, ok(성공 수), dir: up·same·down}
+let SETS = store.get('sets', []);
+const save = () => { store.set('settings', S); store.set('log', LOG); store.set('mine', MINE); store.set('edits', EDITS); store.set('sets', SETS); };
 
 const FONT = [ { read: 24, ui: 17 }, { read: 28, ui: 18 }, { read: 32, ui: 19 }, { read: 36, ui: 20 }, { read: 40, ui: 22 } ];
-// 단서 단계 = 함께 읽는 AI 목소리를 얼마나 주느냐. ‘숨’ 표시는 늘 보이고, 줄을 숨마다 나눌지는 연습 화면의 ‘줄 나누기’로 고름
+// 단서 3단계: 단계마다 단서가 하나씩 빠짐. 1 숨 표시 + AI 목소리 → 2 숨 표시만 → 3 단서 없음(목표: 스스로 문법 경계에서 숨)
 const CUES = [null,
-  { name: '함께 읽기', voice: true, note: 'AI 목소리와 같이 읽어요' },
-  { name: '목소리 줄이기', voice: true, note: '숨 쉰 뒤마다 AI 목소리가 첫 어절은 80%, 둘째 어절은 30% 크기로 함께 읽고, 셋째 어절부터는 혼자 읽어요' },
-  { name: '목소리 없음', voice: false, note: '목소리 없이 ‘숨’ 표시와 칠해지는 낱말을 따라 읽어요' } ];
+  { name: '숨 표시 + 목소리', voice: true, marks: true, note: '‘숨’이 차오르는 동안 들이쉬고, AI 목소리와 함께 읽어요' },
+  { name: '숨 표시만', voice: false, marks: true, note: '‘숨’이 차오르는 동안 들이쉬고, 칠해지는 낱말을 따라 혼자 읽어요' },
+  { name: '단서 없음', voice: false, marks: false, note: '표시 없이 스스로 알맞은 곳(문장 끝·쉼표·이어지는 말 뒤)에서 숨 쉬며 읽어요' } ];
+const SETN = 5;   // 세트 = 5문장. 피드백 묶음 단위와 같게(Adams 외, 2002의 5회 요약 피드백)
 
 /* ---------- 근거 기준값 (치료사 화면 ‘근거 기준값’ 표와 같은 출처) ---------- */
 const NORM = {
@@ -722,7 +733,8 @@ function analyze(dbs, words, pauseMin, opt = {}) {
   const ownAR = sylAll / Math.max(0.5, durS - pauses.filter((p) => p.dur >= 380).reduce((a, p) => a + p.dur, 0) / 1000);
   const tAR = opt.targetAR || Math.min(7, Math.max(3, ownAR)), bSec = opt.breathSec || S.breathSec;
   const thrFree = Math.max(NORM.breathMs, Math.round(2000 / tAR));
-  const thrMark = Math.max(380, Math.min(thrFree, Math.round(bSec * 700)));
+  // 단서 없음 단계는 숨 표시가 없으므로 어디서든 같은 기준으로 숨을 봄
+  const thrMark = opt.free ? thrFree : Math.max(380, Math.min(thrFree, Math.round(bSec * 700)));
   const cands = pauses.filter((p) => p.dur >= thrMark);
   // 위치 추정: 긴 쉼(숨 후보)을 뺀 ‘말한 시간’ 비율로 몇 번째 음절쯤인지 계산(낱말 사이 짧은 틈은 말한 시간에 포함)
   const speakMs = Math.max(200, durS * 1000 - cands.reduce((a, p) => a + p.dur, 0));
@@ -745,7 +757,7 @@ function analyze(dbs, words, pauseMin, opt = {}) {
     if (p && m === BR) { marks[i] = 'ok'; ok++; det[i] = p.dur; p.breath = true; }
     else if (p && m === '/') { marks[i] = 'soft'; soft++; det[i] = p.dur; p.breath = true; if (p.dur >= thrFree) breathAtSlash++; }
     else if (p && p.dur >= thrFree) { marks[i] = 'bad'; bad++; det[i] = p.dur; p.breath = true; }
-    else if (m === BR) {
+    else if (m === BR && !opt.free) {
       // 숨표에서 숨으로 볼 만큼 멈추지 않음. 근처에서 짧게라도 멈췄으면 그 길이를 남김(‘너무 짧게 멈췄어요’)
       marks[i] = 'miss'; miss++;
       const sh = pauses.filter((q) => !q.breath && q.dur < thrMark && Math.abs(posOf(q) * totalSyl - cum[i]) <= tol).sort((a, b) => b.dur - a.dur)[0];
@@ -772,6 +784,8 @@ function analyze(dbs, words, pauseMin, opt = {}) {
   const drop = drops.length ? Math.max(0, avg(drops)) : 0;
   const pauseMs = pauses.reduce((a, p) => a + p.dur, 0);
   const breathMs = bps.reduce((a, p) => a + p.dur, 0);
+  // 흡기 쉼 길이: 숨으로 본 쉼의 평균(정상 낭독 평균 565 ms; 유도영, 신지영, 2019)
+  const ip = bps.length ? Math.round(breathMs / bps.length) : null;
   const r1 = (x) => Math.round(x * 10) / 10;
   // 숨표대로 읽었을 때 가장 긴 줄이 이 속도로 걸리는 시간. 느리게 읽으면 한 숨 길이도 길어지므로 ‘너무 길어요’ 기준에 씀
   let expRun = 0, gs = 0; words.forEach((w, i) => { gs += syl(w.w); if (w.mark === BR || i === W - 1) { expRun = Math.max(expRun, gs / tAR); gs = 0; } });
@@ -786,7 +800,7 @@ function analyze(dbs, words, pauseMin, opt = {}) {
     nPauses: pauses.length, pauseRatio: Math.round(pauseMs / 1000 / durS * 100), pausesPer100: r1(pauses.length / totalSyl * 100),
     meanPause: pauses.length ? Math.round(pauseMs / pauses.length) : 0,
     bgSec: groups.length ? r1(avg(groups.map((g) => g.sec))) : 0, bgSyl: groups.length ? Math.round(avg(groups.map((g) => g.syl))) : 0,
-    maxRunSec: groups.length ? r1(Math.max(...groups.map((g) => g.sec))) : 0, durS: r1(durS), totalSyl };
+    maxRunSec: groups.length ? r1(Math.max(...groups.map((g) => g.sec))) : 0, durS: r1(durS), totalSyl, ip };
 }
 
 /* ---------- 시연용 가상 화자 ---------- */
@@ -826,7 +840,7 @@ function simulate(words, level, seed, ar) {
 }
 
 /* ---------- 규칙 기반 숨표 찍기 (AI를 못 쓸 때) ---------- */
-function ruleMark(text, N) {
+function ruleMark(text, M) {
   const sents = text.replace(/\s+/g, ' ').trim().split(/(?<=[.?!])\s+/).filter(Boolean);
   const out = [];
   sents.forEach((s) => {
@@ -841,12 +855,16 @@ function ruleMark(text, N) {
       return 0;
     });
     const marks = new Array(W).fill('');
+    const ns = ws.map(syl);
     let start = 0;
     while (start < W) {
+      // 이 호흡군에 넣을 수 있는 마지막 낱말: 음절 합이 상한(M) 이하인 데까지(적어도 한 낱말). 그 안의 가장 센 경계에서 숨
+      let lim = start, acc = ns[start];
+      while (lim + 1 < W && acc + ns[lim + 1] <= M) { lim++; acc += ns[lim]; }
       let end;
-      if (W - start <= N) end = W - 1;
-      else { end = start + N - 1; let best = -1;
-        for (let i = start; i < start + N && i < W - 1; i++) { if (st[i] >= 1 && st[i] >= best && i > start) { best = st[i]; end = i; } } }
+      if (lim === W - 1) end = W - 1;
+      else { end = lim; let best = -1;
+        for (let i = start + 1; i <= lim && i < W - 1; i++) { if (st[i] >= 1 && st[i] >= best) { best = st[i]; end = i; } } }
       marks[end] = BR;
       const inner = []; for (let i = start; i < end; i++) if (st[i] >= 1) inner.push(i);
       if (end - start >= 2 && inner.length) { inner.sort((a, b) => st[b] - st[a] || b - a); marks[inner[0]] = '/'; }
@@ -885,7 +903,6 @@ function font(d) { S.fontLevel = Math.max(0, Math.min(4, S.fontLevel + d)); save
 /* ---------- 처음 설정 ---------- */
 function renderSetup() {
   $$('.toggle').forEach((t) => { const on = !!S[t.dataset.opt]; t.setAttribute('aria-pressed', on); t.querySelector('.sw').textContent = on ? '켬' : '끔'; });
-  segRender('#setupN', [3, 4, 5, 6].map((n) => [n, n + '어절']), S.N, (v) => { S.N = v; save(); renderSetup(); });
   applyLook();
 }
 function segRender(sel, opts, cur, onPick) {
@@ -895,11 +912,13 @@ function segRender(sel, opts, cur, onPick) {
 
 /* ---------- 홈 ---------- */
 function todayCount() { const d = new Date().toDateString(); return LOG.filter((l) => new Date(l.t).toDateString() === d).length; }
+function todaySent() { const d = new Date().toDateString(); return LOG.filter((l) => l.set !== 'W' && new Date(l.t).toDateString() === d).length; }
+function weekDays() { const wk = Date.now() - 7 * 864e5; return new Set(LOG.filter((l) => l.set !== 'W' && l.t >= wk).map((l) => new Date(l.t).toDateString())).size; }
 function renderHome() {
-  $('#hN').textContent = S.N + '어절';
-  $('#hCue').textContent = S.cue + '단계';
-  $('#hCueName').textContent = CUES[S.cue].name + (S.cue === 2 ? ' · 두 어절만 작아지며 함께' : '');
-  $('#hToday').textContent = `오늘 연습 ${todayCount()}회`;
+  $('#hN').textContent = `${todaySent()} / 20문장`;
+  $('#hCue').textContent = `${S.cue}단계 / 3`;
+  $('#hCueName').textContent = `${CUES[S.cue].name} · 이번 세트 ${(S.setRes || []).length}/${SETN}`;
+  $('#hToday').textContent = `최근 7일 중 ${weekDays()}일 연습`;
   $$('#medSeg button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.med === S.med));
   const ids = ['A', 'B', 'C', 'D'];
   const tag = (id) => (S.assigned === id ? '<span class="chip tag">치료사 추천</span>' : '');
@@ -908,7 +927,7 @@ function renderHome() {
       ${tag(id)}<h3>${esc(RAW[id].name)}</h3><span class="muted">${esc(RAW[id].desc)}</span><span class="small muted">${RAW[id].items.length}문장</span></button>`));
   const nMix = ids.reduce((a, id) => a + RAW[id].items.length, 0) + MINE.length;
   cards.push(`<button type="button" class="card set ${S.assigned === 'R' ? 'assigned' : ''}" data-set="R">${tag('R')}<h3>섞어서 연습</h3><span class="muted">여러 자료의 문장을 무작위로 섞어 읽어요</span><span class="small muted">익숙해지면 추천 · ${nMix}문장</span></button>`);
-  cards.push(`<button type="button" class="card set" data-set="M"><h3>내 글로 연습</h3><span class="muted">안내문·원고를 넣으면 AI가 숨표를 찍어 줘요</span><span class="small muted">${MINE.length ? MINE.length + '문장 저장됨' : '새 글 넣기'}</span></button>`);
+  cards.push(`<button type="button" class="card set" data-set="M"><h3>내 글로 연습</h3><span class="muted">안내문·원고를 넣으면 AI가 숨표를 찍고 치료사가 확인해요</span><span class="small muted">${MINE.length ? MINE.length + '문장 저장됨' : '새 글 넣기'}</span></button>`);
   $('#sets').innerHTML = cards.join('');
 }
 
@@ -923,8 +942,8 @@ function renderPractice() {
   if (!P.items.length) P.items = setItems(P.setId);
   const it = item();
   $('#prSet').textContent = setName(P.setId);
-  $('#prMeta').textContent = `${P.idx + 1} / ${P.items.length}${it.from ? ' · ' + setName(it.from.id) : ''} · 최적 호흡군 ${S.N}어절`;
-  $('#cueChip').textContent = `단서 ${S.cue}단계 · ${CUES[S.cue].name}`;
+  $('#prMeta').textContent = `${P.idx + 1} / ${P.items.length}${it.from ? ' · ' + setName(it.from.id) : ''}`;
+  $('#cueChip').textContent = `${S.cue}단계 · ${CUES[S.cue].name} · 세트 ${(S.setRes || []).length}/${SETN}`;
   $('#callBox').hidden = !it.q; if (it.q) $('#callQ').textContent = it.q;
   renderPassage();
   renderVoiceCard();
@@ -976,12 +995,19 @@ function renderPassage() {
     pas.classList.remove('lines');
     pas.innerHTML = gapHTML(words);
     const gs = groupsOf(words);
-    $('#editInfo').textContent = `지금 숨 ${gs.length - 1}번 · ${gs.length}줄 · 한 줄 평균 ${(words.length / gs.length).toFixed(1)}어절 (나의 호흡군 ${S.N}어절)`;
-    $('#passageHint').textContent = '다 고치면 ‘다 했어요’를 누르세요. 고친 숨 위치는 이 기기에 저장돼요.';
+    const sylT = words.reduce((a, w) => a + syl(w.w), 0);
+    $('#editInfo').textContent = `치료사 고치기 · 지금 숨 ${gs.length - 1}번 · 한 숨 평균 ${Math.round(sylT / gs.length)}음절`;
+    $('#passageHint').textContent = '숨은 문장 끝·쉼표·이어지는 말 뒤 같은 문법 경계에만 둬요. 다 고치면 ‘다 했어요’를 누르세요.';
     return;
   }
   pas.classList.toggle('lines', lines);
   const groups = groupsOf(words);
+  if (!CUES[S.cue].marks) {
+    // 3단계(단서 없음): 숨 표시도 칠하기도 없이 글만 보여 줌
+    pas.innerHTML = `<span class="grp" data-g="0">${words.map((w) => `<span class="w">${esc(w.w)}</span>`).join(' ')}</span>`;
+    $('#passageHint').textContent = '표시가 없어요. 스스로 알맞은 곳(문장 끝·쉼표·이어지는 말 뒤)에서 숨을 쉬며 읽어요.';
+    return;
+  }
   const ws = (g) => g.map((i) => `<span class="w">${esc(words[i].w)}</span>`).join(' ');
   if (lines) {
     // 한 줄 = 한 숨. 줄 안에는 아무 표시 없이 이어 읽고, 줄 앞 ‘숨’에서만 들이쉼
@@ -1000,12 +1026,9 @@ function renderVoiceCard() {
   const vc = $('#voiceCard'); const cue = CUES[S.cue];
   // 칸의 진하기 = 목소리 크기. 2단계는 칸 셋(첫 어절 · 둘째 어절 · 나머지)
   const pip = (p) => `<i style="background:color-mix(in srgb, var(--voice) ${p}%, var(--voice-soft))"></i>`;
-  $('#pips').innerHTML = S.cue === 1 ? [100, 100, 100, 100, 100].map(pip).join('') + '<b class="tabnum">끝까지</b>'
-    : S.cue === 2 ? [80, 30, 0].map(pip).join('') + '<b class="tabnum">80% → 30% → 없음</b>'
-    : [0, 0, 0, 0, 0].map(pip).join('') + '<b class="tabnum">없음</b>';
-  let note = cue.voice ? (S.cue === 1 ? 'AI 목소리가 줄 끝까지 함께 읽어요.' : '숨 쉰 뒤마다 AI 목소리가 첫 어절은 80%, 둘째 어절은 30% 크기로 함께 읽어요. 셋째 어절부터는 혼자 이어 읽어요.') : '이 단계는 목소리 없이, 칠해지는 낱말을 따라 읽어요.';
+  $('#pips').innerHTML = (cue.voice ? [100, 100, 100, 100, 100] : [0, 0, 0, 0, 0]).map(pip).join('') + `<b class="tabnum">${cue.voice ? '함께 읽기' : '없음'}</b>`;
+  let note = cue.note + '.';
   if (cue.voice && !TTS.ok()) note = '이 브라우저에는 한국어 목소리가 없어 화면 표시로만 안내해요.';
-  else if (S.cue === 2 && !TTS.canFade()) note += ' (이 화면의 목소리는 크기를 바꿀 수 없어 두 어절을 같은 크기로 읽어요)';
   $('#voiceNote').textContent = note;
   $('#pips').style.opacity = cue.voice ? '1' : '.5';
   renderPace();
@@ -1113,7 +1136,7 @@ async function startTrial() {
   // 처음 한 번만 방법 안내. 이후에는 바로 ‘숨 → 읽기’ 순서로 시작
   if (!P.introDone && S.speakGuide) {
     P.introDone = true;
-    await guide(S.lines !== false ? '한 줄은 한 숨에 이어 읽어요. 줄 앞의 숨 표시가 차오르는 동안 들이쉬세요.' : '숨 표시가 있는 곳에서만 숨을 쉬어요.', { rate: 0.9 });
+    await guide(CUES[S.cue].marks ? '숨 표시가 차오르는 동안 들이쉬고, 다음 숨 표시까지 이어 읽어요.' : '표시 없이 스스로 알맞은 곳에서 숨을 쉬며 읽어요.', { rate: 0.9 });
     await sleep(300);
     if (P.phase !== 'prep') return;
   }
@@ -1147,8 +1170,9 @@ function recordLive() {
   P.phase = 'rec'; setBreath('speak'); setStatus('읽는 중… 끝나면 잠시 기다리거나 ‘멈춤’을 누르세요.');
   REC = { frames: [], voiced: 0, started: false, lastVoice: 0, t0: performance.now(), runStart: null, choralDone: false };
   const thr = Mic.noise + 12;
-  // 단계와 상관없이 같은 화면 안내: 줄마다 ‘숨’이 차오르는 동안 들이쉬고 → 낱말이 칠해지는 대로 한 줄 읽기. 목소리 없음 단계는 소리만 없음
-  playChoral(words, cue.voice ? 1 : 0, S.cue === 2).then(() => { if (REC) REC.choralDone = true; });
+  // 1·2단계: ‘숨’이 차오르는 동안 들이쉬고 → 낱말이 칠해지는 대로 읽기(2단계는 소리만 없음). 3단계: 안내 없이 스스로
+  if (cue.marks) playChoral(words, cue.voice ? 1 : 0).then(() => { if (REC) REC.choralDone = true; });
+  else { REC.choralDone = true; setStatus('표시 없이 스스로 숨 쉴 곳을 찾아 읽어요. 다 읽으면 잠시 기다려요.'); }
   REC.timer = setInterval(() => {
     if (!REC) return; const d = Mic.db(); REC.frames.push(d); const now = performance.now();
     const isV = d > thr;
@@ -1166,8 +1190,9 @@ function recordLive() {
 async function runSim() {
   const it = item(); const cue = CUES[S.cue]; P.phase = 'play'; setBreath('speak');
   setStatus('시연: 가상의 화자가 읽는 중이에요.');
-  // 목소리 없는 단계도 같은 ‘숨 → 읽기’ 흐름을 화면으로만 보여 줌
-  await playChoral(it.words, cue.voice ? 1 : 0, S.cue === 2);
+  // 1·2단계는 같은 ‘숨 → 읽기’ 흐름을 화면으로 보여 주고, 3단계는 표시 없이 읽는 시간만큼 기다림
+  if (cue.marks) await playChoral(it.words, cue.voice ? 1 : 0);
+  else { setStatus('시연: 가상의 화자가 표시 없이 읽는 중이에요.'); await sleep(Math.min(4000, 800 + it.words.reduce((a, w) => a + syl(w.w), 0) / VOICE_AR * 1000)); }
   if (P.phase !== 'play') return;
   P.trialNo++;
   const frames = simulate(it.words, S.cue, Date.now() % 100000 + P.trialNo * 7, paceRef());
@@ -1184,36 +1209,45 @@ async function analyzeFile(file) {
 function finishAnalysis(frames, src) {
   try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null;
   P.phase = 'idle'; setBreath('wait');
-  // 화면 안내(목소리·낱말 칠하기)를 따라 읽었으면 그 빠르기로, 녹음 파일이면 그 사람이 읽은 빠르기로 숨을 판정
-  const ref = src !== 'file' ? paceRef() : undefined;
-  const it = item(); const res = analyze(frames, it.words, S.pauseMin, { targetAR: ref, breathSec: S.breathSec });
+  // 화면 안내(목소리·낱말 칠하기)를 따라 읽었으면 그 빠르기로, 녹음 파일이나 3단계(단서 없음)면 그 사람이 읽은 빠르기로 숨을 판정
+  const free = !CUES[S.cue].marks;
+  const ref = src !== 'file' && !free ? paceRef() : undefined;
+  const it = item(); const res = analyze(frames, it.words, S.pauseMin, { targetAR: ref, breathSec: S.breathSec, free });
   if (res.error) { setBreath('ready'); setStatus(res.error); renderPractice(); return; }
-  res.src = src; res.cue = S.cue; res.targetAR = ref;
+  res.src = src; res.cue = S.cue; res.targetAR = ref; res.free = free; res.success = isSuccess(res);
   P.lastResult = res;
   const og = origin();
   LOG.push({ t: Date.now(), set: og.id, i: og.k, ...(P.setId === 'R' ? { mix: 1 } : {}), cue: S.cue, ratio: res.ratio, drop: res.drop, rate: res.rate, art: res.artRate, vr: res.vRate, pace: res.paceRate, tar: res.targetAR,
-    pr: res.pauseRatio, p100: res.pausesPer100, mp: res.meanPause, bg: res.bgSyl, bgs: res.bgSec, miss: res.miss, bad: res.bad, med: S.med, src });
+    pr: res.pauseRatio, p100: res.pausesPer100, mp: res.meanPause, bg: res.bgSyl, bgs: res.bgSec, miss: res.miss, bad: res.bad, ip: res.ip, ok: res.success ? 1 : 0, med: S.med, src });
   if (LOG.length > 400) LOG = LOG.slice(-400);
   const msg = progress(res); save();
   showFeedback(res, msg);
 }
 
 /* ---------- 진행·단서 소거 ---------- */
-function isSuccess(r) { return r.ratio !== null && r.ratio >= 80 && r.miss === 0 && r.drop <= 3; }
+// 문장 성공(정상 기준): 숨 표시 밖에서 쉰 숨 0(정상 노년 경계 밖 숨 0.8%; Huber 외, 2012) + 숨 표시에서 숨 놓침 0.
+// 3단계(단서 없음)는 표시가 없으므로 문법 경계(문장 끝 ∨·부 경계 /) 밖에서 쉰 숨만 셈
+function isSuccess(r) { return r.bad === 0 && (r.free || r.miss === 0); }
+// 5문장 세트가 끝날 때마다: 4~5개 성공 → 다음 단계, 3개 → 그대로, 0~2개 → 이전 단계(임상 숙달 기준)
 function progress(r) {
-  if (P.setId === 'W') return null;   // 준비 운동은 단서 단계를 바꾸지 않음
-  const okTrial = isSuccess(r);
-  if (okTrial) { S.streak++; S.fails = 0; } else { S.fails++; S.streak = 0; }
-  if (okTrial) {
-    if (S.cue === 1 && S.streak >= 2) { S.cue = 2; S.streak = 0; return '두 번 연속 잘했어요. 다음 문장부터는 AI 목소리가 줄마다 두 어절만 작아지며 함께 읽고, 나머지는 혼자 읽어요.'; }
-    if (S.cue === 2 && S.streak >= 2) { S.cue = 3; S.streak = 0; return '두 번 연속 잘했어요. 이제 목소리 없이 ‘숨’ 표시와 칠해지는 낱말을 따라 읽어요.'; }
-  } else if (S.fails >= 2 && S.cue > 1) return 'DOWN';
-  return null;
-}
-function fbModeNow() {
-  if (S.fbMode !== 'auto') return S.fbMode;
-  const last = LOG.filter((l) => l.set !== 'W').slice(-5); if (last.length < 5) return 'each';
-  return last.every((l) => l.ratio !== null && l.ratio >= 80) ? 'summary' : 'each';
+  if (P.setId === 'W') return null;   // 준비 운동은 세트·단계에 넣지 않음
+  S.setRes = (S.setRes || []).concat(r.success ? 1 : 0);
+  if (S.setRes.length < SETN) return null;
+  const k = S.setRes.reduce((a, x) => a + x, 0); const from = S.cue; let dir, msg;
+  if (k >= 4) {
+    dir = 'up'; S.noPass = 0; S.floor = false;
+    if (S.cue < 3) { S.cue++; msg = `5문장 중 ${k}문장 성공! 다음 세트부터 ${S.cue}단계(${CUES[S.cue].name})로 올라가요.`; }
+    else { S.passed = Object.assign({}, S.passed, { [P.setId]: Date.now() }); msg = `5문장 중 ${k}문장 성공! 단서 없이도 알맞은 곳에서 숨을 쉬었어요. 치료사 선생님이 다음 자료를 정해 줄 거예요.`; }
+  } else if (k === 3) {
+    dir = 'same'; S.noPass = (S.noPass || 0) + 1; msg = '5문장 중 3문장 성공. 같은 단계를 새 5문장으로 한 번 더 해요.';
+  } else {
+    dir = S.cue > 1 ? 'down' : 'floor'; S.noPass = (S.noPass || 0) + 1;
+    if (S.cue > 1) { S.cue--; msg = `5문장 중 ${k}문장 성공. 다음 세트는 한 단계 쉬운 ${S.cue}단계(${CUES[S.cue].name})로 해요.`; }
+    else { S.floor = true; msg = `5문장 중 ${k}문장 성공. 같은 단계로 다시 해요. 치료사 선생님께 알려 둘게요.`; }
+  }
+  SETS.push({ t: Date.now(), set: P.setId, cue: from, ok: k, dir }); if (SETS.length > 200) SETS = SETS.slice(-200);
+  S.setRes = [];
+  return { k, dir, msg };
 }
 
 /* ---------- 피드백 ---------- */
@@ -1265,37 +1299,35 @@ function tile(label, value, good) { return `<div class="card tile ${good === tru
 function showFeedback(r, msg) {
   go('feedback');
   const words = item().words; const srcName = { mic: '마이크 분석', file: '녹음 파일 분석', sim: '시연 결과(가상 화자)' }[r.src];
-  $('#fbSrc').textContent = `${srcName} · 단서 ${r.cue}단계`;
+  $('#fbSrc').textContent = `${srcName} · ${r.cue}단계 · ${P.setId === 'W' ? '준비 운동' : msg ? '세트 끝' : `세트 ${(S.setRes || []).length}/${SETN}`}`;
   $('#fbSimNote').hidden = r.src !== 'sim';
   setStatus('결과가 나왔어요. 다시 하거나 다음 문장으로 가세요.');
-  const mode = fbModeNow(); P.blockRes.push(r);
+  // 1단계(와 준비 운동)는 문장마다 결과를, 2·3단계는 5문장 묶음 요약으로 알려 줌(Adams 외, 2002)
+  const mode = P.setId === 'W' || r.cue === 1 ? 'each' : 'summary';
   const lvl = $('#fbLevel'); lvl.hidden = true; lvl.innerHTML = '';
   syncMute();
   const reveal = (prefix) => {
     $('#fbSentence').innerHTML = sentenceHTML(words, r.marks);
     // 환자용: 숫자 대신 쉬운 말. 정확한 수치는 아래 작은 글씨(치료사용)
-    const fix = r.bad + r.miss;
-    const runOk = r.maxRunSec <= (r.runLimit || NORM.bgSec + NORM.bgSecSD);
-    $('#fbTiles').innerHTML = tile('숨 쉰 자리', fix === 0 ? '모두 맞음' : `${fix}곳 고치기`, fix === 0)
-      + tile('끝까지 큰 목소리', r.drop <= 3 ? '좋아요' : '작아졌어요', r.drop <= 3)
-      + tile('한 숨 길이', runOk ? '알맞아요' : '너무 길어요', runOk);
-    $('#fbDetail').textContent = `치료사용 수치 · 숨 위치 적절률 ${r.ratio === null ? '—' : r.ratio + '%'} · 말끝 음량 −${r.drop} dB · 숨 판정 쉼 길이 숨표 ${r.thrMark}ms·그 밖 ${r.thrFree}ms 이상 · 한 숨 평균 ${r.bgSec}초`;
+    const fix = r.bad + (r.free ? 0 : r.miss);
+    const ipOk = r.ip === null ? null : r.ip >= NORM.breathPauseMs;
+    $('#fbTiles').innerHTML = tile('숨 쉰 자리', fix === 0 ? '성공' : `${fix}곳 고치기`, fix === 0)
+      + tile('들이쉰 시간', ipOk === null ? '—' : ipOk ? '충분해요' : '짧아요', ipOk === null ? undefined : ipOk)
+      + tile('끝까지 큰 목소리', r.drop <= 3 ? '좋아요' : '작아졌어요', r.drop <= 3);
+    $('#fbDetail').textContent = `치료사용 수치 · ${r.success ? '성공' : '실패'} · 숨 위치 적절률 ${r.ratio === null ? '—' : r.ratio + '%'} · 흡기 쉼 평균 ${r.ip === null ? '—' : r.ip + ' ms'}(정상 565) · 말끝 음량 −${r.drop} dB · 숨 판정 쉼 길이 숨표 ${r.thrMark}ms·그 밖 ${r.thrFree}ms 이상 · 한 숨 평균 ${r.bgSec}초`;
     const say = renderCoach(coachMsg(r, words), prefix);
     if (S.coachVoice) TTS.speak(say);
   };
-  if (mode === 'summary' && P.blockRes.length % 5 !== 0) {
+  if (mode === 'summary' && !msg) {
     $('#fbSentence').innerHTML = sentenceHTML(words, null);
     $('#fbTiles').innerHTML = ''; $('#fbDetail').textContent = '';
     $('#fbCoach').innerHTML = '<b class="coach-big">이번엔 스스로 생각해 봐요.</b><p>결과는 5문장마다 한 번에 알려 줄게요.</p>';
     P.coachSay = '이번엔 스스로 생각해 봐요. 결과는 5문장마다 한 번에 알려 줄게요.';
     selfEval(() => {});
-  } else if (mode === 'summary') {
-    const blk = P.blockRes.slice(-5); const avg = (k) => Math.round(blk.reduce((a, x) => a + (x[k] ?? 0), 0) / blk.length);
-    reveal(`5문장 동안 숨 쉬는 자리를 평균 ${avg('ratio')}% 맞혔어요.`);
-  } else reveal();
-  if (msg && msg !== 'DOWN') { lvl.hidden = false; lvl.textContent = msg; }
-  if (msg === 'DOWN') { lvl.hidden = false; lvl.innerHTML = `두 번 연속 어려웠어요. 한 단계 쉬운 단서로 해 볼까요? <div class="row" style="margin-top:8px"><button type="button" class="btn" id="downYes">${esc(CUES[S.cue - 1].name)}(으)로</button></div>`; $('#downYes').onclick = () => { S.cue--; S.fails = 0; save(); lvl.textContent = `${S.cue}단계(${CUES[S.cue].name})로 바꿨어요.`; }; }
-  const nTrials = LOG.length; if (nTrials % 5 === 0) setTimeout(borg, 600);
+  } else if (msg) reveal(`5문장 중 ${msg.k}문장 성공.`);
+  else reveal();
+  if (msg) { lvl.hidden = false; lvl.textContent = msg.msg; }
+  if (msg) setTimeout(borg, 600);   // 숨 찬 정도는 5문장 세트가 끝날 때마다
 }
 function sheet(html) { $('#sheet').innerHTML = html; $('#overlay').hidden = false; }
 function closeSheet() { $('#overlay').hidden = true; $('#sheet').innerHTML = ''; }
@@ -1306,7 +1338,7 @@ function selfEval(done) {
 }
 function borg() {
   if (!$('#overlay').hidden) { setTimeout(borg, 1500); return; }
-  // Borg CR10 눈금(Borg, 1982)의 말 표시. 긴 낭독·숫자 세기에서 PD 화자가 숨참을 더 자주 느끼므로(Hoit 외, 2020) 5문장마다 물음
+  // Borg CR10 눈금(Borg, 1982)의 말 표시. 긴 낭독·숫자 세기에서 PD 화자가 숨참을 더 자주 느끼므로(Hoit 외, 2020) 5문장 세트마다 물음
   const scale = [[0, '전혀 없음'], [1, '아주 약함'], [2, '약함'], [3, '보통'], [4, '조금 강함'], [5, '강함'], [7, '아주 강함'], [10, '최대']];
   sheet(`<h2>지금 숨이 찬 정도는?</h2><p class="muted">말하면서 숨이 찬 정도를 골라 주세요. 0은 전혀 없음, 10은 견딜 수 있는 가장 큰 정도예요.</p>
     <div class="borg">${scale.map(([v, t]) => `<button type="button" data-b="${v}">${v}<small>${t}</small></button>`).join('')}</div>`);
@@ -1334,45 +1366,57 @@ function renderTherapist() {
   const avgOf = (key, dg = 1) => { const xs = wl.map((l) => l[key]).filter((x) => typeof x === 'number'); return xs.length ? Math.round(mean(xs) * 10 ** dg) / 10 ** dg : null; };
   const on = wr.filter((l) => l.med === 'on' && l.ratio !== null).map((l) => l.ratio), off = wr.filter((l) => l.med === 'off' && l.ratio !== null).map((l) => l.ratio);
   const onOff = on.length && off.length ? `${Math.round(mean(on))}% / ${Math.round(mean(off))}%` : '78% / 66% (예시)';
-  // 피로: 오늘 앞쪽 문장과 뒤쪽 문장의 한 숨 길이(음절). 뒤로 갈수록 한 숨이 짧아지면 숨이 달리는 것
-  const td = LOG.filter((l) => new Date(l.t).toDateString() === new Date().toDateString() && l.set !== 'W' && typeof l.bg === 'number' && l.bg > 0);
-  let fat = '—', fatNote = '오늘 4문장 이상 읽으면 계산해요', fatFlag = '';
-  if (td.length >= 4) { const h = Math.floor(td.length / 2); const a = mean(td.slice(0, h).map((l) => l.bg)), b = mean(td.slice(h).map((l) => l.bg));
-    fat = `${Math.round(a)} → ${Math.round(b)}음절`; if (b < a * 0.8) { fatNote = '뒤로 갈수록 한 숨이 짧아져요. 피로를 확인하세요'; fatFlag = 'warn'; } else fatNote = '앞뒤 차이가 크지 않아요'; }
   const bgs = avgOf('bgs'), bg = avgOf('bg', 0), d8 = avgOf('drop');
   // 숨 찬 정도(Borg CR10): 5문장마다 환자가 매긴 값. 가장 최근 값과 이번 주 평균
   const bl = wl.filter((l) => typeof l.borg === 'number'); const bLast = bl.length ? bl[bl.length - 1].borg : null;
   const bAvg = bl.length ? Math.round(mean(bl.map((l) => l.borg)) * 10) / 10 : null;
+  const ipW = wr.map((l) => l.ip).filter((x) => typeof x === 'number'); const ipAvg = ipW.length ? Math.round(mean(ipW)) : null;
   const kp = (label, val, ref, flag) => `<div class="card kpi ${flag || ''}"><span>${esc(label)}</span><b class="tabnum">${esc(val)}</b><small>${esc(ref)}</small></div>`;
   $('#kpis').innerHTML = [
-    kp('이번 주 연습', wl.length + '회', `지금 ${S.cue}단계 · ${CUES[S.cue].name}`),
-    kp('흡기 위치 적절률', r8 === null ? '—' : r8 + '%', '목표 80% 이상'),
-    kp('한 숨 길이', bgs === null ? '—' : `${bgs}초 · ${bg}음절`, '정상 낭독 약 3초 · 17음절 · 5.8어절'),
-    kp('말끝 음량 변화', d8 === null ? '—' : '−' + d8 + ' dB', '목표 3 dB 이내'),
+    kp('지금 단계', `${S.cue}단계 · ${CUES[S.cue].name}`, `이번 세트 ${(S.setRes || []).length}/${SETN} · 3단계(단서 없음)가 목표`),
+    kp('이번 주 연습', `${weekDays()}일 · ${wr.length}문장`, '목표 주 5일 · 하루 20문장'),
+    kp('흡기 위치 적절률', r8 === null ? '—' : r8 + '%', '목표 99% (정상 노년; Huber 외, 2012)'),
+    kp('흡기 쉼 길이', ipAvg === null ? '—' : (ipAvg / 1000).toFixed(2) + '초', '목표 0.57초 (정상 낭독; 유도영, 신지영, 2019)', ipAvg !== null && ipAvg < NORM.breathPauseMs ? 'warn' : ''),
+    kp('한 숨 길이', bgs === null ? '—' : `${bgs}초 · ${bg}음절`, '정상 노년 약 12~18음절 · 한국 성인 낭독 17.2음절'),
+    kp('말끝 음량 변화', d8 === null ? '—' : '−' + d8 + ' dB', '기록용 (성공 판정에는 넣지 않음)'),
     kp('숨 찬 정도 (Borg 0~10)', bLast === null ? '—' : `${bLast} (주 평균 ${bAvg})`, '5문장마다 환자가 매김 · 5(강함) 이상이면 쉬어 가기 안내', bLast !== null && bLast >= 5 ? 'warn' : ''),
     kp('On / Off 적절률', onOff, '약 효과에 따른 수행 차이'),
-    kp('오늘 앞 → 뒤 한 숨 길이', fat, fatNote, fatFlag),
   ].join('');
+  // 치료사 확인 알림: 이 조건이 생기면 치료사가 개입함
+  const alerts = [];
+  if ((S.noPass || 0) >= 3) alerts.push(`같은 단계를 3세트 연속 통과하지 못했어요(지금 ${S.cue}단계). 숨 자리·숨 쉬는 시간·자료를 확인해 주세요.`);
+  if (S.floor) alerts.push('1단계에서도 5문장 중 2문장 이하였어요. 더 쉬운 자료로 바꾸거나 숨 자리를 다시 정해 주세요.');
+  Object.keys(S.passed || {}).forEach((id) => alerts.push(`‘${setName(id)}’을(를) 단서 없이 통과했어요. 다음 자료를 배정해 주세요.`));
+  const b5 = wl.filter((l) => typeof l.borg === 'number' && l.borg >= 5).length;
+  if (b5 >= 2) alerts.push(`이번 주 숨 찬 정도 5(강함) 이상이 ${b5}번 있었어요. 숨 쉬는 시간과 연습량을 확인해 주세요.`);
+  if (LOG.length && Date.now() - LOG[0].t >= 7 * 864e5 && weekDays() < 5) alerts.push(`최근 7일 중 연습한 날이 ${weekDays()}일이에요(목표 5일).`);
+  $('#thAlerts').innerHTML = alerts.length ? alerts.map((a) => `<li class="warn">${esc(a)}</li>`).join('') : '<li class="none">지금은 확인할 일이 없어요.</li>';
+  const dirTxt = { up: '↑ 다음 단계', same: '= 그대로', down: '↓ 이전 단계', floor: '= 1단계 유지 · 알림' };
+  const srows = SETS.slice(-8).reverse();
+  $('#setTbl').innerHTML = '<tr><th>시각</th><th>자료</th><th>단계</th><th>성공</th><th>결과</th></tr>' + (srows.length ? srows.map((x) => {
+    const d = new Date(x.t); const tm = `${d.getMonth() + 1}/${d.getDate()}<br>${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return `<tr><td class="tabnum">${tm}</td><td class="wrap">${esc(setName(x.set))}</td><td class="n">${x.cue}</td><td class="n">${x.ok}/${SETN}</td><td>${x.dir === 'up' && x.cue === 3 ? '★ 목표 통과' : dirTxt[x.dir]}</td></tr>`;
+  }).join('') : '<tr><td colspan="5" class="muted">아직 끝낸 세트가 없어요. 5문장을 읽으면 세트 결과가 나와요.</td></tr>');
   drawChart(r8);
   const rows = LOG.slice(-8).reverse(); const nz = (x, u = '') => (typeof x === 'number' ? x + u : '—');
-  $('#logTbl').innerHTML = '<tr><th>시각</th><th>자료</th><th>단서</th><th>적절률</th><th>한 숨</th><th>말끝</th><th>숨참</th><th>약</th><th>입력</th></tr>' + (rows.length ? rows.map((l) => {
+  $('#logTbl').innerHTML = '<tr><th>시각</th><th>자료</th><th>단계</th><th>성공</th><th>적절률</th><th>한 숨</th><th>숨참</th><th>약</th><th>입력</th></tr>' + (rows.length ? rows.map((l) => {
     const d = new Date(l.t); const tm = `${d.getMonth() + 1}/${d.getDate()}<br>${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-    return `<tr><td class="tabnum">${tm}</td><td class="wrap">${l.mix ? '섞기 · ' : ''}${esc(setName(l.set))} ${l.i + 1}</td><td class="n">${l.cue}</td><td class="n">${l.ratio === null ? '—' : l.ratio + '%'}</td><td class="n">${l.bg ? l.bg + '음절' : '—'}</td><td class="n">−${l.drop} dB</td><td class="n">${typeof l.borg === 'number' ? l.borg : ''}</td><td>${l.med === 'on' ? 'On' : 'Off'}</td><td>${{ mic: '마이크', file: '파일', sim: '시연' }[l.src]}</td></tr>`;
+    return `<tr><td class="tabnum">${tm}</td><td class="wrap">${l.mix ? '섞기 · ' : ''}${esc(setName(l.set))} ${l.i + 1}</td><td class="n">${l.set === 'W' ? '—' : l.cue}</td><td class="n">${l.set === 'W' ? '—' : l.ok ? '✓' : l.ok === 0 ? '✗' : '—'}</td><td class="n">${l.ratio === null ? '—' : l.ratio + '%'}</td><td class="n">${l.bg ? l.bg + '음절' : '—'}</td><td class="n">${typeof l.borg === 'number' ? l.borg : ''}</td><td>${l.med === 'on' ? 'On' : 'Off'}</td><td>${{ mic: '마이크', file: '파일', sim: '시연' }[l.src]}</td></tr>`;
   }).join('') : '<tr><td colspan="9" class="muted">아직 이 기기의 연습 기록이 없어요. ‘연습’에서 한 문장을 읽어 보세요.</td></tr>');
   $('#normTbl').innerHTML = '<tr><th>지표</th><th>정상 노년</th><th>파킨슨</th><th>출처</th></tr>' + NORM_ROWS.map((r) => `<tr><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td><td class="n">${esc(r[2])}</td><td class="src">${esc(r[3])}</td></tr>`).join('');
-  segRender('#thCue', [1, 2, 3].map((n) => [n, n + '. ' + CUES[n].name]), S.cue, (v) => { S.cue = v; S.streak = 0; S.fails = 0; save(); renderTherapist(); });
+  segRender('#thCue', [1, 2, 3].map((n) => [n, n + '. ' + CUES[n].name]), S.cue, (v) => { S.cue = v; S.setRes = []; S.noPass = 0; S.floor = false; save(); renderTherapist(); });
   $('#thCueNote').textContent = CUES[S.cue].note;
   segRender('#thBr', BREATHS, S.breathSec, (v) => { S.breathSec = v; save(); renderTherapist(); });
-  segRender('#thN', [3, 4, 5, 6].map((n) => [n, n + '어절']), S.N, (v) => { S.N = v; save(); renderTherapist(); });
-  segRender('#thFb', [['auto', '자동'], ['each', '매번'], ['summary', '5회 요약']], S.fbMode, (v) => { S.fbMode = v; save(); renderTherapist(); });
-  segRender('#thSet', ['A', 'B', 'C', 'D', 'R'].map((id) => [id, setName(id)]), S.assigned, (v) => { S.assigned = v; save(); renderTherapist(); });
+  segRender('#thN', [[12, '12음절'], [15, '15음절'], [17, '17음절']], S.maxSyl, (v) => { S.maxSyl = v; save(); renderTherapist(); });
+  // 새 자료를 배정하면 1단계부터 다시(통과 알림은 확인한 것으로 지움)
+  segRender('#thSet', ['A', 'B', 'C', 'D', 'R'].map((id) => [id, setName(id)]), S.assigned, (v) => { S.assigned = v; S.cue = 1; S.setRes = []; S.noPass = 0; S.floor = false; S.passed = {}; save(); renderTherapist(); });
 }
 function drawChart(r8) {
   const W = 640, H = 260, L = 44, R = 20, T = 18, B = 40; const x = (w) => L + (w - 1) / 7 * (W - L - R); const y = (v) => T + (100 - v) / 60 * (H - T - B);
   const pts = SAMPLE_WEEKS.map((p) => [x(p.w), y(p.ratio)]);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="주별 흡기 위치 적절률. 1주 50%에서 7주 76%로 올랐고 목표는 80%">`;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="주별 흡기 위치 적절률. 1주 50%에서 7주 76%로 올랐고 목표는 99%">`;
   [40, 60, 80, 100].forEach((v) => { s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 8}" y="${y(v) + 5}" text-anchor="end" font-size="13" fill="var(--muted)">${v}%</text>`; });
-  s += `<line x1="${L}" x2="${W - R}" y1="${y(80)}" y2="${y(80)}" stroke="var(--bad)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W - R}" y="${y(80) - 7}" text-anchor="end" font-size="13" fill="var(--bad)" font-weight="700">목표 80%</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(99)}" y2="${y(99)}" stroke="var(--bad)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W - R}" y="${y(99) + 17}" text-anchor="end" font-size="13" fill="var(--bad)" font-weight="700">목표 99% (정상 노년)</text>`;
   const area = `M${pts[0][0]},${y(40)} ` + pts.map((p) => `L${p[0]},${p[1]}`).join(' ') + ` L${pts[pts.length - 1][0]},${y(40)} Z`;
   s += `<path d="${area}" fill="var(--accent-soft)" opacity=".6"/>`;
   s += `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="3"/>`;
@@ -1391,7 +1435,7 @@ async function markText() {
     $('#markBtn').disabled = true; $('#markStop').hidden = false; $('#markNote').textContent = 'AI가 숨표를 찍는 중이에요…';
     markCtl = new AbortController();
     const prompt = `다음 한국어 글을 파킨슨병 화자가 소리 내어 읽을 수 있도록 숨표를 표시하라.
-규칙: (1) 한 호흡군은 ${S.N}어절 이하 (2) 흡기(∨)는 문장 끝, 쉼표, 연결어미(-고, -서, -는데, -면 등) 뒤, 긴 주어구·부사구 뒤에만 둔다 (3) 관형어–명사, 목적어–서술어, 본용언–보조용언 사이에는 두지 않는다 (4) 호흡군 안의 작은 경계에는 흡기 없는 휴지(/)를 둔다 (5) 어절과 순서를 절대 바꾸거나 빼지 않는다.
+규칙: (1) 한 호흡군은 ${S.maxSyl}음절 이하 (2) 흡기(∨)는 문장 끝, 쉼표, 연결어미(-고, -서, -는데, -면 등) 뒤, 긴 주어구·부사구 뒤에만 둔다 (3) 관형어–명사, 목적어–서술어, 본용언–보조용언 사이에는 두지 않는다 (4) 호흡군 안의 작은 경계에는 흡기 없는 휴지(/)를 둔다 (5) 어절과 순서를 절대 바꾸거나 빼지 않는다.
 출력은 JSON 배열 하나만. 각 원소는 {"text": "어절들(공백으로 구분)", "end": "∨" 또는 "/"} 이고, 원소의 text를 차례로 이으면 원문 어절과 똑같아야 한다.
 예: [{"text":"지난 주말에","end":"/"},{"text":"아내와 함께","end":"∨"}]
 
@@ -1402,13 +1446,13 @@ ${text}`;
       const got = []; (Array.isArray(arr) ? arr : []).forEach((ch) => { const ws = String(ch.text || '').trim().split(/\s+/).filter(Boolean); ws.forEach((w, k) => got.push({ w, mark: k === ws.length - 1 ? (ch.end === '/' ? '/' : BR) : '' })); });
       const same = got.length === words.length && got.every((g, i) => g.w === words[i]);
       if (same) { MARKED = got; $('#markNote').textContent = 'AI(Claude)가 숨표를 찍었어요. 낱말 사이를 눌러 고칠 수 있어요.'; }
-      else { MARKED = ruleMark(text, S.N); $('#markNote').textContent = 'AI 결과가 원문과 달라서 규칙으로 찍었어요.'; }
+      else { MARKED = ruleMark(text, S.maxSyl); $('#markNote').textContent = 'AI 결과가 원문과 달라서 규칙으로 찍었어요.'; }
     } catch (e) {
-      MARKED = ruleMark(text, S.N);
+      MARKED = ruleMark(text, S.maxSyl);
       $('#markNote').textContent = e && e.code === 'cancelled' ? '멈췄어요. 규칙으로 찍은 결과예요.' : e && e.code === 'not_granted' ? 'AI 사용이 허락되지 않아 규칙으로 찍었어요.' : 'AI를 쓸 수 없어 규칙으로 찍었어요.';
       if (e && (e.code === 'not_granted' || e.code === 'sampling_disabled')) SAMPLE = null;
     } finally { $('#markBtn').disabled = false; $('#markStop').hidden = true; markCtl = null; }
-  } else { MARKED = ruleMark(text, S.N); $('#markNote').textContent = '규칙으로 숨표를 찍었어요(이 화면에서는 AI를 쓸 수 없어요). 낱말 사이를 눌러 고칠 수 있어요.'; }
+  } else { MARKED = ruleMark(text, S.maxSyl); $('#markNote').textContent = '규칙으로 숨표를 찍었어요(이 화면에서는 AI를 쓸 수 없어요). 낱말 사이를 눌러 고칠 수 있어요.'; }
   renderMarked();
 }
 function renderMarked() {
@@ -1448,6 +1492,8 @@ $('#passage').onclick = (e) => {
 };
 $('#linesBtn').onclick = () => { if (P.phase !== 'idle') return; S.lines = S.lines === false; save(); renderPassage(); setStatus(S.lines ? '숨마다 줄을 나눠 보여 줘요.' : '줄을 나누지 않고 이어서 보여 줘요. ‘숨’ 표시에서 들이쉬세요.'); };
 $('#editBtn').onclick = () => { if (P.phase !== 'idle') return; P.editing = true; renderPassage(); setStatus('낱말 사이를 눌러 숨을 넣거나 빼요.'); };
+// 치료사만: 배정한 자료를 열어 숨 자리 고치기(섞어서 연습이면 ‘이어지는 문장’)
+$('#thEdit').onclick = () => { openSet(S.assigned === 'R' ? 'B' : S.assigned); P.editing = true; renderPassage(); setStatus('치료사 고치기: 낱말 사이를 눌러 숨 자리를 넣거나 빼요. 환자 화면에서는 고칠 수 없어요.'); };
 $('#editDone').onclick = () => { P.editing = false; renderPassage(); setStatus('숨 위치를 저장했어요. ▶ 시작을 누르면 바뀐 대로 읽어요.'); };
 $('#editReset').onclick = resetMarks;
 $('#fileIn').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) analyzeFile(f); };
@@ -1463,7 +1509,7 @@ $('#fbNext').onclick = () => {
 };
 $('#thClear').onclick = () => {
   const n = $('#thClearNote'); if (n.dataset.arm !== '1') { n.dataset.arm = '1'; n.textContent = '한 번 더 누르면 이 기기의 연습 기록이 모두 지워져요.'; return; }
-  LOG = []; n.dataset.arm = '0'; n.textContent = '기록을 지웠어요.'; save(); renderTherapist();
+  LOG = []; SETS = []; S.setRes = []; S.noPass = 0; S.floor = false; S.passed = {}; n.dataset.arm = '0'; n.textContent = '기록을 지웠어요.'; save(); renderTherapist();
 };
 $('#markBtn').onclick = markText;
 $('#markStop').onclick = () => markCtl && markCtl.abort();
