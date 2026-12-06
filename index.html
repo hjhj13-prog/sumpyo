@@ -199,6 +199,13 @@ ul.alerts li.warn{color:var(--bad);font-weight:700}
 .gap.on{border:2px solid var(--accent);background:var(--accent);color:var(--accent-ink)}
 .marked .gap{font-size:.62em}
 .level-note{padding:12px 14px;border-radius:14px;background:var(--voice-soft);font-weight:700}
+.setsum-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px}.setsum-h span{font-size:.9em;font-weight:600}
+.setsum{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:2px;font-weight:600}
+.setsum li{display:flex;gap:8px;align-items:center}
+.setsum li i{flex:none;font-style:normal;font-weight:800;width:1.45em;height:1.45em;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.8em;color:var(--surface)}
+.setsum li.ok i{background:var(--ok)}.setsum li.no i{background:var(--bad)}
+.setsum li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.setsum li em{flex:none;font-style:normal;font-size:.9em}
 .fb-actions{display:flex;gap:12px;flex-wrap:wrap}
 .fb-actions .btn{flex:1 1 140px}
 .badge{font-size:.78em;font-weight:700;padding:3px 12px;border-radius:999px;border:1.5px solid var(--line);color:var(--muted)}
@@ -348,13 +355,12 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
       <div class="fb-grid">
         <div class="stack">
           <div class="card fb-sentence" id="fbSentence"></div>
-          <p class="legend"><span><b class="ok">○</b> 잘 쉬었어요</span><span><b class="bad">✕</b> 여기서는 쉬지 않아요</span><span><b class="miss">!</b> 숨을 안 쉬었거나 너무 짧아요</span></p>
+          <p class="legend"><span><b class="ok">○</b> 잘 쉬었어요</span><span><b class="bad">✕</b> 여기서는 쉬지 않아요</span><span id="lgMiss"><b class="miss">!</b> 숨을 안 쉬었거나 너무 짧아요</span></p>
           <div class="tiles" id="fbTiles"></div>
-          <p class="fb-detail tabnum" id="fbDetail"></p>
+          <div class="level-note" id="fbLevel" hidden></div>
         </div>
         <div class="stack">
           <div class="card coach"><div class="coach-h"><span>AI 코치</span><div class="row"><button type="button" id="fbSpeak">▶ 다시 듣기</button><button type="button" id="fbMute" aria-pressed="false">소리 끄기</button></div></div><div id="fbCoach"></div></div>
-          <div class="level-note" id="fbLevel" hidden></div>
           <div class="fb-actions"><button type="button" class="btn big" id="fbAgain">↻ 다시</button><button type="button" class="btn primary big" id="fbNext">다음 ▶</button></div>
         </div>
       </div>
@@ -367,23 +373,19 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
       <div class="th-grid">
         <div class="stack">
           <div class="card"><h3>치료사 확인</h3><ul class="alerts" id="thAlerts"></ul></div>
-          <div class="card"><h3>흡기 위치 적절률 (주별)</h3><div id="chart"></div><p class="note">1~7주는 발표용 예시 데이터이고, 8주(이번 주)는 이 기기에서 한 연습 기록이에요.</p></div>
+          <div class="card"><h3>흡기 위치 적절률 (주별)</h3><div id="chart"></div></div>
           <div class="card"><h3>최근 세트 (5문장)</h3><div class="tbl-wrap"><table class="log" id="setTbl"></table></div></div>
           <div class="card"><h3>최근 연습</h3><div class="tbl-wrap"><table class="log" id="logTbl"></table></div></div>
-          <div class="card"><h3>근거 기준값</h3><p class="note">앱의 판정 기준(숨 쉼 길이, 한 숨 길이, 숨 위치)은 아래 연구에서 가져왔어요. 과제와 쉼 기준(ms)이 달라 수치를 그대로 비교하지는 않아요.</p>
-            <div class="tbl-wrap"><table class="log norm" id="normTbl"></table></div></div>
         </div>
         <div class="card stack">
           <h3>훈련 조정</h3>
-          <div class="ctl"><label>단서 단계</label><div class="seg" id="thCue"></div><span class="note" id="thCueNote"></span></div>
-          <div class="ctl"><label>숨 쉬는 시간 (줄 앞 ‘숨’ 표시)</label><div class="seg" id="thBr"></div><span class="note">한 줄(호흡군) 안에서는 쉬지 않고, 줄 앞에서만 정해진 시간 동안 숨을 쉬어요. 넉넉히 시작해 정상 낭독 흡기 쉼(평균 0.57초; 유도영, 신지영, 2019)에 가깝게 줄여요.</span></div>
-          <div class="ctl"><label>내 글 숨표: 한 숨 최대 길이</label><div class="seg" id="thN"></div><span class="note">AI·규칙이 내 글에 숨표를 찍을 때의 상한이에요. 정상 노년은 한 숨에 약 12~18음절(Huber 외, 2012의 정리), 한국 성인 낭독 평균은 17.2음절(유도영, 신지영, 2020)이에요.</span></div>
-          <div class="ctl"><label>채점과 단계 (자동)</label><span class="note">문장마다: 숨 표시(3단계는 문법 경계) 밖에서 숨 0 + 숨 표시에서 숨 놓침 0이면 성공. 5문장마다: 4~5개 성공 → 다음 단계, 3개 → 그대로, 0~2개 → 이전 단계. 1단계는 문장마다, 2·3단계는 5문장 묶음 요약으로 알려 줘요(Adams 외, 2002).</span></div>
-          <div class="ctl"><label>숨으로 보는 기준</label><span class="note">‘숨’ 표시가 없는 곳에서는 420 ms(읽은 빠르기가 느리면 음절 2개 길이) 넘게 멈추면 숨 쉰 것으로 봐요(유도영, 신지영, 2019의 흡기·비흡기 쉼 중앙값 사이). ‘숨’ 표시 자리에서는 ‘숨 쉬는 시간’의 70%(최소 380 ms) 넘게 멈추면 숨으로 봐요.</span></div>
-          <div class="ctl"><label>과제 배정 (홈에 ‘치료사 추천’ 표시)</label><div class="seg" id="thSet"></div><span class="note">처음에는 한 자료를 되풀이해 익히고(구획 연습), 목소리 없이 읽을 만큼 익숙해지면 ‘섞어서 연습’으로 바꿔요(무작위 연습). 준비 운동은 단서 단계와 적절률 계산에 넣지 않아요.</span></div>
-          <div class="ctl"><label>숨 자리 (치료사만 고침)</label><div class="row"><button type="button" class="btn ghost" id="thEdit">배정한 자료 열어 숨 자리 고치기</button></div><span class="note">환자 화면에서는 숨 자리를 바꿀 수 없어요. 숨은 문장 끝·쉼표·연결어미 뒤 같은 문법 경계에만 둬요(Huber 외, 2012).</span></div>
+          <div class="ctl"><label>단서 단계</label><div class="seg" id="thCue"></div></div>
+          <div class="ctl"><label>숨 쉬는 시간 (줄 앞 ‘숨’ 표시)</label><div class="seg" id="thBr"></div></div>
+          <div class="ctl"><label>내 글 숨표: 한 숨 최대 길이</label><div class="seg" id="thN"></div></div>
+          <div class="ctl"><label>과제 배정 (홈에 ‘치료사 추천’ 표시)</label><div class="seg" id="thSet"></div></div>
+          <div class="ctl"><label>숨 자리 (치료사만 고침)</label><div class="row"><button type="button" class="btn ghost" id="thEdit">배정한 자료 열어 숨 자리 고치기</button></div></div>
           <div class="ctl"><label>환자 화면</label><div class="row"><button type="button" class="btn ghost" id="thFsDown">글씨 작게</button><button type="button" class="btn ghost" id="thFsUp">글씨 크게</button></div></div>
-          <div class="ctl"><label>기록</label><div class="row"><button type="button" class="btn ghost" id="thClear">이 기기 기록 지우기</button></div><span class="note" id="thClearNote">기록과 설정은 이 기기 브라우저에만 저장돼요(프로토타입).</span></div>
+          <div class="ctl"><label>기록</label><div class="row"><button type="button" class="btn ghost" id="thClear">이 기기 기록 지우기</button></div><span class="note" id="thClearNote"></span></div>
         </div>
       </div>
     </section>
@@ -1223,9 +1225,11 @@ function isSuccess(r) { return r.bad === 0 && (r.free || r.miss === 0); }
 // 5문장 세트가 끝날 때마다: 4~5개 성공 → 다음 단계, 3개 → 그대로, 0~2개 → 이전 단계(임상 숙달 기준)
 function progress(r) {
   if (P.setId === 'W') return null;   // 준비 운동은 세트·단계에 넣지 않음
-  S.setRes = (S.setRes || []).concat(r.success ? 1 : 0);
+  const w = item().words.map((x) => x.w).join(' ');
+  S.setRes = (S.setRes || []).concat({ ok: r.success ? 1 : 0, fix: r.bad + (r.free ? 0 : r.miss), ip: r.ip, w: w.length > 16 ? w.slice(0, 16) + '…' : w });
   if (S.setRes.length < SETN) return null;
-  const k = S.setRes.reduce((a, x) => a + x, 0); const from = S.cue; let dir, msg;
+  const list = S.setRes.map((x) => (typeof x === 'number' ? { ok: x, fix: x ? 0 : null, ip: null, w: '' } : x));
+  const k = list.reduce((a, x) => a + x.ok, 0); const from = S.cue; let dir, msg;
   if (k >= 4) {
     dir = 'up'; S.noPass = 0; S.floor = false;
     if (S.cue < 3) { S.cue++; msg = `5문장 중 ${k}문장 성공! 다음 세트부터 ${S.cue}단계(${CUES[S.cue].name})로 올라가요.`; }
@@ -1239,7 +1243,7 @@ function progress(r) {
   }
   SETS.push({ t: Date.now(), set: P.setId, cue: from, ok: k, dir }); if (SETS.length > 200) SETS = SETS.slice(-200);
   S.setRes = [];
-  return { k, dir, msg };
+  return { k, dir, msg, list };
 }
 
 /* ---------- 피드백 ---------- */
@@ -1255,7 +1259,7 @@ function coachMsg(r, words) {
     ? `${q(missI)} 다음 ‘숨’ 표시에서 너무 짧게 멈췄어요. ‘숨’이 다 찰 때까지 천천히 들이쉬어요.`
     : `${q(missI)} 다음 ‘숨’ 표시에서 숨을 안 쉬었어요. ‘숨’ 표시가 나오면 꼭 숨을 쉬어요.`);
   if (r.drop > 3) tips.push('끝으로 갈수록 목소리가 작아졌어요. 마지막 말까지 크게 말해요.');
-  if (r.maxRunSec > (r.runLimit || NORM.bgSec + NORM.bgSecSD) && missI < 0) tips.push('숨을 안 쉬고 너무 길게 말했어요. ‘숨’ 표시에서 끊어 가요.');
+  if (r.maxRunSec > (r.runLimit || NORM.bgSec + NORM.bgSecSD) && missI < 0) tips.push(r.free ? '숨을 안 쉬고 너무 길게 말했어요. 문장 끝이나 쉼표에서 끊어 가요.' : '숨을 안 쉬고 너무 길게 말했어요. ‘숨’ 표시에서 끊어 가요.');
   if (badI < 0 && missI < 0 && hasBr) good.push('숨 쉬는 자리가 모두 맞았어요.');
   if (r.drop <= 3) good.push('끝까지 목소리가 잘 들렸어요.');
   if (badI < 0 && missI < 0 && !hasBr) good.push('한 숨에 끝까지 잘 읽었어요.');
@@ -1293,41 +1297,33 @@ function showFeedback(r, msg) {
   const words = item().words; const srcName = { mic: '마이크 분석', file: '녹음 파일 분석', sim: '시연 결과(가상 화자)' }[r.src];
   $('#fbSrc').textContent = `${srcName} · ${r.cue}단계 · ${P.setId === 'W' ? '준비 운동' : msg ? '세트 끝' : `세트 ${(S.setRes || []).length}/${SETN}`}`;
   $('#fbSimNote').hidden = r.src !== 'sim';
+  $('#lgMiss').hidden = !!r.free;
   setStatus('결과가 나왔어요. 다시 하거나 다음 문장으로 가세요.');
-  // 1단계(와 준비 운동)는 문장마다 결과를, 2·3단계는 5문장 묶음 요약으로 알려 줌(Adams 외, 2002)
-  const mode = P.setId === 'W' || r.cue === 1 ? 'each' : 'summary';
   const lvl = $('#fbLevel'); lvl.hidden = true; lvl.innerHTML = '';
   syncMute();
   const reveal = (prefix) => {
     $('#fbSentence').innerHTML = sentenceHTML(words, r.marks);
-    // 환자용: 숫자 대신 쉬운 말. 정확한 수치는 아래 작은 글씨(치료사용)
+    // 환자용: 숫자 대신 쉬운 말 (정확한 수치는 치료사 화면 기록에 남김)
     const fix = r.bad + (r.free ? 0 : r.miss);
     const ipOk = r.ip === null ? null : r.ip >= NORM.breathPauseMs;
     $('#fbTiles').innerHTML = tile('숨 쉰 자리', fix === 0 ? '성공' : `${fix}곳 고치기`, fix === 0)
       + tile('들이쉰 시간', ipOk === null ? '—' : ipOk ? '충분해요' : '짧아요', ipOk === null ? undefined : ipOk)
       + tile('끝까지 큰 목소리', r.drop <= 3 ? '좋아요' : '작아졌어요', r.drop <= 3);
-    $('#fbDetail').textContent = `치료사용 수치 · ${r.success ? '성공' : '실패'} · 숨 위치 적절률 ${r.ratio === null ? '—' : r.ratio + '%'} · 흡기 쉼 평균 ${r.ip === null ? '—' : r.ip + ' ms'}(정상 565) · 말끝 음량 −${r.drop} dB · 숨 판정 쉼 길이 숨표 ${r.thrMark}ms·그 밖 ${r.thrFree}ms 이상 · 한 숨 평균 ${r.bgSec}초`;
     const say = renderCoach(coachMsg(r, words), prefix);
     if (S.coachVoice) TTS.speak(say);
   };
-  if (mode === 'summary' && !msg) {
-    $('#fbSentence').innerHTML = sentenceHTML(words, null);
-    $('#fbTiles').innerHTML = ''; $('#fbDetail').textContent = '';
-    $('#fbCoach').innerHTML = '<b class="coach-big">이번엔 스스로 생각해 봐요.</b><p>결과는 5문장마다 한 번에 알려 줄게요.</p>';
-    P.coachSay = '이번엔 스스로 생각해 봐요. 결과는 5문장마다 한 번에 알려 줄게요.';
-    selfEval(() => {});
-  } else if (msg) reveal(`5문장 중 ${msg.k}문장 성공.`);
-  else reveal();
-  if (msg) { lvl.hidden = false; lvl.textContent = msg.msg; }
+  // 모든 단계에서 문장마다 결과를 보여 주고, 5문장 세트가 끝나면 세트 요약을 함께 보여 줌
+  reveal(msg ? msg.msg : '');
+  if (msg) { lvl.hidden = false; lvl.innerHTML = setSummaryHTML(msg); }
   if (msg) setTimeout(borg, 600);   // 숨 찬 정도는 5문장 세트가 끝날 때마다
+}
+function setSummaryHTML(m) {
+  const list = m.list || []; const ipN = list.filter((x) => typeof x.ip === 'number' && x.ip >= NORM.breathPauseMs).length;
+  const rows = list.map((x, i) => `<li class="${x.ok ? 'ok' : 'no'}"><i aria-hidden="true">${x.ok ? '✓' : '✕'}</i><span>${i + 1}. ${esc(x.w)}</span><em>${x.ok ? '성공' : x.fix ? x.fix + '곳 고치기' : '다시'}</em></li>`).join('');
+  return `<div class="setsum-h"><b>이번 세트 · 5문장 중 ${m.k}문장 성공</b><span>숨 충분히 들이쉼 ${ipN}/${list.length}</span></div><ol class="setsum">${rows}</ol>`;
 }
 function sheet(html) { $('#sheet').innerHTML = html; $('#overlay').hidden = false; }
 function closeSheet() { $('#overlay').hidden = true; $('#sheet').innerHTML = ''; }
-function selfEval(done) {
-  sheet(`<h2>숨 쉰 자리가 맞았나요?</h2><p class="muted">결과를 보기 전에 스스로 먼저 판단해 보세요.</p>
-   <div class="row"><button type="button" class="btn primary big" data-a="yes">맞았어요</button><button type="button" class="btn big" data-a="unsure">잘 모르겠어요</button><button type="button" class="btn big" data-a="no">틀렸어요</button></div>`);
-  $('#sheet').onclick = (e) => { const b = e.target.closest('button[data-a]'); if (!b) return; closeSheet(); setStatus('기록했어요. 다음 문장으로 가요.'); done(b.dataset.a); };
-}
 function borg() {
   if (!$('#overlay').hidden) { setTimeout(borg, 1500); return; }
   // Borg CR10 눈금(Borg, 1982)의 말 표시. 긴 낭독·숫자 세기에서 PD 화자가 숨참을 더 자주 느끼므로(Hoit 외, 2020) 5문장 세트마다 물음
@@ -1363,16 +1359,16 @@ function renderTherapist() {
   const bl = wl.filter((l) => typeof l.borg === 'number'); const bLast = bl.length ? bl[bl.length - 1].borg : null;
   const bAvg = bl.length ? Math.round(mean(bl.map((l) => l.borg)) * 10) / 10 : null;
   const ipW = wr.map((l) => l.ip).filter((x) => typeof x === 'number'); const ipAvg = ipW.length ? Math.round(mean(ipW)) : null;
-  const kp = (label, val, ref, flag) => `<div class="card kpi ${flag || ''}"><span>${esc(label)}</span><b class="tabnum">${esc(val)}</b><small>${esc(ref)}</small></div>`;
+  const kp = (label, val, ref, flag) => `<div class="card kpi ${flag || ''}"><span>${esc(label)}</span><b class="tabnum">${esc(val)}</b>${ref ? `<small>${esc(ref)}</small>` : ''}</div>`;
   $('#kpis').innerHTML = [
-    kp('지금 단계', `${S.cue}단계 · ${CUES[S.cue].name}`, `이번 세트 ${(S.setRes || []).length}/${SETN} · 3단계(단서 없음)가 목표`),
+    kp('지금 단계', `${S.cue}단계 · ${CUES[S.cue].name}`, `이번 세트 ${(S.setRes || []).length}/${SETN}`),
     kp('이번 주 연습', `${weekDays()}일 · ${wr.length}문장`, '목표 주 5일 · 하루 20문장'),
-    kp('흡기 위치 적절률', r8 === null ? '—' : r8 + '%', '목표 99% (정상 노년; Huber 외, 2012)'),
-    kp('흡기 쉼 길이', ipAvg === null ? '—' : (ipAvg / 1000).toFixed(2) + '초', '목표 0.57초 (정상 낭독; 유도영, 신지영, 2019)', ipAvg !== null && ipAvg < NORM.breathPauseMs ? 'warn' : ''),
-    kp('한 숨 길이', bgs === null ? '—' : `${bgs}초 · ${bg}음절`, '정상 노년 약 12~18음절 · 한국 성인 낭독 17.2음절'),
-    kp('말끝 음량 변화', d8 === null ? '—' : '−' + d8 + ' dB', '기록용 (성공 판정에는 넣지 않음)'),
-    kp('숨 찬 정도 (Borg 0~10)', bLast === null ? '—' : `${bLast} (주 평균 ${bAvg})`, '5문장마다 환자가 매김 · 5(강함) 이상이면 쉬어 가기 안내', bLast !== null && bLast >= 5 ? 'warn' : ''),
-    kp('On / Off 적절률', onOff, '약 효과에 따른 수행 차이'),
+    kp('흡기 위치 적절률', r8 === null ? '—' : r8 + '%', '12주 목표 90%'),
+    kp('흡기 쉼 길이', ipAvg === null ? '—' : (ipAvg / 1000).toFixed(2) + '초', '목표 0.57초', ipAvg !== null && ipAvg < NORM.breathPauseMs ? 'warn' : ''),
+    kp('한 숨 길이', bgs === null ? '—' : `${bgs}초 · ${bg}음절`, ''),
+    kp('말끝 음량 변화', d8 === null ? '—' : '−' + d8 + ' dB', ''),
+    kp('숨 찬 정도 (Borg 0~10)', bLast === null ? '—' : `${bLast} (주 평균 ${bAvg})`, '', bLast !== null && bLast >= 5 ? 'warn' : ''),
+    kp('On / Off 적절률', onOff, ''),
   ].join('');
   // 치료사 확인 알림: 이 조건이 생기면 치료사가 개입함
   const alerts = [];
@@ -1395,9 +1391,7 @@ function renderTherapist() {
     const d = new Date(l.t); const tm = `${d.getMonth() + 1}/${d.getDate()}<br>${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     return `<tr><td class="tabnum">${tm}</td><td class="wrap">${l.mix ? '섞기 · ' : ''}${esc(setName(l.set))} ${l.i + 1}</td><td class="n">${l.set === 'W' ? '—' : l.cue}</td><td class="n">${l.set === 'W' ? '—' : l.ok ? '✓' : l.ok === 0 ? '✗' : '—'}</td><td class="n">${l.ratio === null ? '—' : l.ratio + '%'}</td><td class="n">${l.bg ? l.bg + '음절' : '—'}</td><td class="n">${typeof l.borg === 'number' ? l.borg : ''}</td><td>${l.med === 'on' ? 'On' : 'Off'}</td><td>${{ mic: '마이크', file: '파일', sim: '시연' }[l.src]}</td></tr>`;
   }).join('') : '<tr><td colspan="9" class="muted">아직 이 기기의 연습 기록이 없어요. ‘연습’에서 한 문장을 읽어 보세요.</td></tr>');
-  $('#normTbl').innerHTML = '<tr><th>지표</th><th>정상 노년</th><th>파킨슨</th><th>출처</th></tr>' + NORM_ROWS.map((r) => `<tr><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td><td class="n">${esc(r[2])}</td><td class="src">${esc(r[3])}</td></tr>`).join('');
   segRender('#thCue', [1, 2, 3].map((n) => [n, n + '. ' + CUES[n].name]), S.cue, (v) => { S.cue = v; S.setRes = []; S.noPass = 0; S.floor = false; save(); renderTherapist(); });
-  $('#thCueNote').textContent = CUES[S.cue].note;
   segRender('#thBr', BREATHS, S.breathSec, (v) => { S.breathSec = v; save(); renderTherapist(); });
   segRender('#thN', [[12, '12음절'], [15, '15음절'], [17, '17음절']], S.maxSyl, (v) => { S.maxSyl = v; save(); renderTherapist(); });
   // 새 자료를 배정하면 1단계부터 다시(통과 알림은 확인한 것으로 지움)
@@ -1406,9 +1400,9 @@ function renderTherapist() {
 function drawChart(r8) {
   const W = 640, H = 260, L = 44, R = 20, T = 18, B = 40; const x = (w) => L + (w - 1) / 7 * (W - L - R); const y = (v) => T + (100 - v) / 60 * (H - T - B);
   const pts = SAMPLE_WEEKS.map((p) => [x(p.w), y(p.ratio)]);
-  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="주별 흡기 위치 적절률. 1주 50%에서 7주 76%로 올랐고 목표는 99%">`;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="주별 흡기 위치 적절률. 1주 50%에서 7주 76%로 올랐고 12주 목표는 90%">`;
   [40, 60, 80, 100].forEach((v) => { s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 8}" y="${y(v) + 5}" text-anchor="end" font-size="13" fill="var(--muted)">${v}%</text>`; });
-  s += `<line x1="${L}" x2="${W - R}" y1="${y(99)}" y2="${y(99)}" stroke="var(--bad)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W - R}" y="${y(99) + 17}" text-anchor="end" font-size="13" fill="var(--bad)" font-weight="700">목표 99% (정상 노년)</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(90)}" y2="${y(90)}" stroke="var(--bad)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W - R}" y="${y(90) + 17}" text-anchor="end" font-size="13" fill="var(--bad)" font-weight="700">12주 목표 90%</text>`;
   const area = `M${pts[0][0]},${y(40)} ` + pts.map((p) => `L${p[0]},${p[1]}`).join(' ') + ` L${pts[pts.length - 1][0]},${y(40)} Z`;
   s += `<path d="${area}" fill="var(--accent-soft)" opacity=".6"/>`;
   s += `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="3"/>`;
