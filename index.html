@@ -193,6 +193,8 @@ ul.alerts li.warn{color:var(--bad);font-weight:700}
 .edit-bar{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:14px;border:2px dashed var(--accent);background:var(--accent-soft)}
 .edit-bar p{font-weight:700}
 .edit-bar .row{justify-content:space-between}
+.edit-bar .edit-nav{align-items:center;border-top:1.5px dashed var(--accent);padding-top:10px}
+.edit-bar .edit-nav b{font-size:1.05em}
 .passage.editing{line-height:2.3}
 .gap{display:inline-flex;align-items:center;justify-content:center;width:2.4em;height:2.4em;margin:0 .2em;vertical-align:.15em;border-radius:50%;border:2px dashed var(--muted);background:var(--surface);color:var(--muted);font:inherit;font-size:.55em;font-weight:800;cursor:pointer}
 .gap:hover{border-color:var(--accent);color:var(--accent)}
@@ -320,6 +322,7 @@ textarea{width:100%;min-height:150px;border-radius:14px;border:2px solid var(--l
           <div class="edit-bar" id="editBar" hidden>
             <p>낱말 사이의 <span class="gap" aria-hidden="true">+</span> 를 누르면 숨이 들어가고, <span class="gap on" aria-hidden="true">숨</span> 을 누르면 빠져요.</p>
             <p class="small muted" id="editInfo"></p>
+            <div class="row edit-nav"><button type="button" class="btn ghost sm" id="editPrev">◀ 앞 문장</button><b id="editPos"></b><button type="button" class="btn ghost sm" id="editNext">다음 문장 ▶</button></div>
             <div class="row"><button type="button" class="btn ghost sm" id="editReset">처음 표시대로</button><button type="button" class="btn primary sm" id="editDone">✓ 다 했어요</button></div>
           </div>
           <div class="call" id="callBox" hidden><b>전화 상대</b><span id="callQ"></span></div>
@@ -998,7 +1001,9 @@ function renderPassage() {
     const gs = groupsOf(words);
     const sylT = words.reduce((a, w) => a + syl(w.w), 0);
     $('#editInfo').textContent = `치료사 고치기 · 지금 숨 ${gs.length - 1}번 · 한 숨 평균 ${Math.round(sylT / gs.length)}음절`;
-    $('#passageHint').textContent = '숨은 문장 끝·쉼표·이어지는 말 뒤 같은 문법 경계에만 둬요. 다 고치면 ‘다 했어요’를 누르세요.';
+    $('#editPos').textContent = `${P.idx + 1} / ${P.items.length} 문장`;
+    $('#editPrev').disabled = P.idx === 0; $('#editNext').disabled = P.idx >= P.items.length - 1;
+    $('#passageHint').textContent = '숨은 문장 끝·쉼표·이어지는 말 뒤 같은 문법 경계에만 둬요. ‘다음 문장 ▶’으로 넘어가며 모든 문장을 고칠 수 있고, 다 고치면 ‘다 했어요’를 누르세요.';
     return;
   }
   pas.classList.toggle('lines', lines);
@@ -1468,8 +1473,16 @@ $('#medSeg').onclick = (e) => { const b = e.target.closest('button[data-med]'); 
 $('#sets').onclick = (e) => { const b = e.target.closest('button[data-set]'); if (!b) return; openSet(b.dataset.set); };
 $('#srcSeg').onclick = (e) => { const b = e.target.closest('button[data-src]'); if (!b || P.phase !== 'idle') return; P.src = b.dataset.src; S.src = P.src; save(); renderPractice(); if (P.src === 'mic' && Mic.state !== 'ok') Mic.ensure().then(renderSrc); };
 $('#prMain').onclick = () => { if (P.phase === 'idle') startTrial(); else stopTrial(false); };
-$('#prPrev').onclick = () => { if (P.phase !== 'idle' || P.idx === 0) return; P.idx--; P.selfMarks = new Set(); P.editing = false; renderPractice(); };
-$('#prNext').onclick = () => { if (P.phase !== 'idle' || P.idx >= P.items.length - 1) return; P.idx++; P.selfMarks = new Set(); P.editing = false; renderPractice(); };
+// 앞·다음 문장: 치료사가 숨 자리를 고치는 중이면 고치기 모드를 그대로 두고 다음 문장도 이어서 고침
+function moveItem(d) {
+  const n = P.idx + d; if (P.phase !== 'idle' || n < 0 || n >= P.items.length) return;
+  P.idx = n; P.selfMarks = new Set(); renderPractice();
+  if (P.editing) setStatus(`치료사 고치기: ${P.idx + 1}번째 문장이에요. 낱말 사이를 눌러 숨 자리를 넣거나 빼요.`);
+}
+$('#prPrev').onclick = () => moveItem(-1);
+$('#prNext').onclick = () => moveItem(1);
+$('#editPrev').onclick = () => moveItem(-1);
+$('#editNext').onclick = () => moveItem(1);
 $('#passage').onclick = (e) => {
   if (P.phase !== 'idle') return;
   const g = e.target.closest('button.gap');
@@ -1479,7 +1492,7 @@ $('#passage').onclick = (e) => {
 $('#linesBtn').onclick = () => { if (P.phase !== 'idle') return; S.lines = S.lines === false; save(); renderPassage(); setStatus(S.lines ? '숨마다 줄을 나눠 보여 줘요.' : '줄을 나누지 않고 이어서 보여 줘요. ‘숨’ 표시에서 들이쉬세요.'); };
 $('#editBtn').onclick = () => { if (P.phase !== 'idle') return; P.editing = true; renderPassage(); setStatus('낱말 사이를 눌러 숨을 넣거나 빼요.'); };
 // 치료사만: 배정한 자료를 열어 숨 자리 고치기(섞어서 연습이면 ‘이어지는 문장’)
-$('#thEdit').onclick = () => { openSet(S.assigned === 'R' ? 'B' : S.assigned); P.editing = true; renderPassage(); setStatus('치료사 고치기: 낱말 사이를 눌러 숨 자리를 넣거나 빼요. 환자 화면에서는 고칠 수 없어요.'); };
+$('#thEdit').onclick = () => { openSet(S.assigned === 'R' ? 'B' : S.assigned); P.editing = true; renderPassage(); setStatus('치료사 고치기: 낱말 사이를 눌러 숨 자리를 넣거나 빼요. ‘다음 문장 ▶’으로 모든 문장을 고칠 수 있어요. 환자 화면에서는 고칠 수 없어요.'); };
 $('#editDone').onclick = () => { P.editing = false; renderPassage(); setStatus('숨 위치를 저장했어요. ▶ 시작을 누르면 바뀐 대로 읽어요.'); };
 $('#editReset').onclick = resetMarks;
 $('#fileIn').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) analyzeFile(f); };
